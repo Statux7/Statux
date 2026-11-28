@@ -1,7 +1,7 @@
 /**
  * calandrier.js — Vista de calendario mensual
  */
-/* global el, setText, Habits, Tasks, Logs, getDateStr, todayStr, calculateConsistency, getOperationalStatus, getTrend, getActiveHabitsForDate, openModal, closeModal */
+/* global el, setText, Habits, Tasks, Logs, getDateStr, todayStr, calculateConsistency, getOperationalStatus, getTrend, getActiveHabitsForDate, getDayStats, openModal, closeModal */
 
 const Calandrier = (() => {
   let currentMonth = new Date();
@@ -70,11 +70,8 @@ const Calandrier = (() => {
 
     for (let d = 1; d <= daysInMonth; d++) {
       const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      const dueHabits = getActiveHabitsForDate(habits, dateStr);
-      const log = logs.find(l => l.date === dateStr);
-      const completed = log ? (log.completed_habits || []).filter(id => dueHabits.some(h => h.id === id)).length : 0;
-      const pct = dueHabits.length > 0 ? Math.round((completed / dueHabits.length) * 100) : 0;
-
+      const st = getDayStats(logs, habits, dateStr);
+      const pct = st.pct;
       const isToday = dateStr === todayDateStr;
       const isFuture = dateStr > todayDateStr;
 
@@ -86,7 +83,7 @@ const Calandrier = (() => {
         <div class="cal-day ${isToday ? 'today' : ''} ${isFuture ? 'future' : ''}"
              data-date="${dateStr}" data-pct="${pctCls}">
           <span class="cal-day-num">${d}</span>
-          ${dueHabits.length ? `<div class="cal-day-bar"><div class="cal-day-fill" style="width:${pct}%"></div></div>` : ''}
+          ${(st.total > 0 && !isFuture) ? `<div class="cal-day-bar"><div class="cal-day-fill" style="width:${pct}%"></div></div>` : ''}
           ${taskDot}
         </div>`;
     }
@@ -115,19 +112,20 @@ const Calandrier = (() => {
 
     setText('day-panel-title', label.toUpperCase());
 
-    const log = logs.find(l => l.date === dateStr);
-    const completedIds = log ? (log.completed_habits || []) : [];
-    const dueHabits = getActiveHabitsForDate(habits, dateStr);
-    const completed = completedIds.filter(id => dueHabits.some(h => h.id === id)).length;
-    const pct = dueHabits.length > 0 ? Math.round((completed / dueHabits.length) * 100) : 0;
+    const st = getDayStats(logs, habits, dateStr);
+    const completedIds = st.log ? (st.log.completed_habits || []) : [];
+    const dueList = st.scheduledIds.map(id => {
+      const h = habits.find(x => x.id === id);
+      return { id, exists: !!h, name: h ? h.name : ((st.log && st.log.names && st.log.names[id]) || 'Hábito eliminado') };
+    });
 
     const dayTasks = tasks.filter(t => t.due_date === dateStr);
 
     let html = '';
 
     // Performance block
-    if (dueHabits.length) {
-      html += `<div class="day-perf">${completed}/${dueHabits.length} rutinas — ${pct}%</div>`;
+    if (st.total) {
+      html += `<div class="day-perf">${st.completed}/${st.total} rutinas — ${st.pct}%</div>`;
     }
 
     if (isPast && !isToday) {
@@ -141,15 +139,15 @@ const Calandrier = (() => {
     html += `<div class="day-panel-section">
       <p class="day-panel-section-title">Rutinas</p>`;
 
-    if (dueHabits.length) {
-      dueHabits.forEach(h => {
-        const done = completedIds.includes(h.id);
-        const clickable = canToggle;
+    if (dueList.length) {
+      dueList.forEach(item => {
+        const done = completedIds.includes(item.id);
+        const clickable = canToggle && item.exists;
         html += `
           <div class="day-panel-item ${done ? 'completed' : ''} ${clickable ? '' : 'no-pointer'}"
-               data-habit-id="${h.id}" data-date="${dateStr}" data-clickable="${clickable}">
+               data-habit-id="${item.id}" data-date="${dateStr}" data-clickable="${clickable}">
             <div class="today-check">${done ? '✓' : ''}</div>
-            <span class="day-panel-item-name">${h.name}</span>
+            <span class="day-panel-item-name">${item.name}</span>
           </div>`;
       });
     } else {
