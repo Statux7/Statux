@@ -1,7 +1,7 @@
 /**
  * dashboard.js — Lógica del Dashboard
  */
-/* global Habits, Tasks, Logs, User, el, setText, show, hide, todayStr, subDays, calculateConsistency, calculateStreak, getOperationalStatus, getTrend, getDomainLevel, getMostConsistentHabit, getMostAbandonedHabit, getActiveHabitsForDate, getDayStats, hasMaturity, getDataMaturity, getWeeklyIdentityReport, getDaysRemainingToMaturity, isHabitDue */
+/* global Habits, Tasks, Logs, User, el, setText, show, hide, todayStr, subDays, calculateConsistency, calculateStreak, getOperationalStatus, getTrend, getDomainLevel, getMostConsistentHabit, getMostAbandonedHabit, getActiveHabitsForDate, getDayStats, hasMaturity, getDataMaturity, getWeeklyIdentityReport, getDaysRemainingToMaturity, isHabitDue, getHabitRates, analysisThresholds */
 
 const Dashboard = (() => {
 
@@ -193,30 +193,17 @@ const Dashboard = (() => {
 
   function generateAlerts(logs, habits) {
     const alerts = [];
-    const today = todayStr();
-
-    // Overall decline
-    const recent = calculateConsistency(logs, habits, 3);
-    const older = calculateConsistency(logs, habits, 7);
+    const { minAge, minDue } = analysisThresholds();
+    const recent = calculateConsistency(logs, habits, 3, 0);
+    const older = calculateConsistency(logs, habits, 4, 3);
     if (older > 0 && recent < older - 20) {
       alerts.push(`⚠ Descenso de consistencia: ${older}% → ${recent}% en los últimos días.`);
     }
-
-    // Abandoned habits (0 completions in last 7 days)
-    habits.filter(h => h.active).forEach(h => {
-      let due = 0, done = 0;
-      for (let i = 0; i < 7; i++) {
-        const d = subDays(today, i);
-        if (!isHabitDue(h, d)) continue;
-        due++;
-        const log = logs.find(l => l.date === d);
-        if (log && (log.completed_habits || []).includes(h.id)) done++;
-      }
-      if (due >= 3 && done === 0) {
-        alerts.push(`↓ "${h.name}" sin completar en ${due} días hábiles.`);
+    getHabitRates(logs, habits, 7).forEach(r => {
+      if (r.ageDays >= minAge && r.due >= minDue && r.done === 0) {
+        alerts.push(`↓ "${r.habit.name}" sin completar en ${r.due} días hábiles.`);
       }
     });
-
     return alerts.slice(0, 4);
   }
 
