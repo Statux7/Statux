@@ -1,7 +1,7 @@
 /**
  * dashboard.js — Lógica del Dashboard
  */
-/* global Habits, Tasks, Logs, User, el, setText, show, hide, todayStr, subDays, calculateConsistency, calculateStreak, getOperationalStatus, getTrend, getDomainLevel, getMostConsistentHabit, getMostAbandonedHabit, getActiveHabitsForDate, hasMaturity, getDataMaturity, getWeeklyIdentityReport, getDaysRemainingToMaturity, isHabitDue */
+/* global Habits, Tasks, Logs, User, el, setText, show, hide, todayStr, subDays, calculateConsistency, calculateStreak, getOperationalStatus, getTrend, getDomainLevel, getMostConsistentHabit, getMostAbandonedHabit, getActiveHabitsForDate, getDayStats, hasMaturity, getDataMaturity, getWeeklyIdentityReport, getDaysRemainingToMaturity, isHabitDue */
 
 const Dashboard = (() => {
 
@@ -156,10 +156,8 @@ const Dashboard = (() => {
 
     for (let i = 6; i >= 0; i--) {
       const d = subDays(today, i);
-      const dueHabits = getActiveHabitsForDate(habits, d);
-      const log = logs.find(l => l.date === d);
-      const completed = log ? (log.completed_habits || []).filter(id => dueHabits.some(h => h.id === id)).length : 0;
-      const pct = dueHabits.length > 0 ? Math.round((completed / dueHabits.length) * 100) : 0;
+      const st = getDayStats(logs, habits, d);
+      const pct = st.pct;
 
       const isToday = d === today;
       const fillCls = isToday ? 'today' : pct >= 70 ? 'good' : pct >= 40 ? 'ok' : '';
