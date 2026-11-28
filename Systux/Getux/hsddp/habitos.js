@@ -6,7 +6,7 @@
  */
 /* global el, setText, show, hide, openModal, closeModal,
    Tasks, Habits, Logs, Blocks, Identities, Connections, Silhouette,
-   CanvasView, User, todayStr, CanvasEngine, isHabitDue, Dashboard, Calandrier */
+   CanvasView, User, todayStr, CanvasEngine, isHabitDue, countsForProgress, Dashboard, Calandrier */
 
 const Habitos = (() => {
 
@@ -152,24 +152,19 @@ const Habitos = (() => {
     const blockHabits = habits.filter(h => h.block_id === block.id);
     const todayLog = logs.find(l => l.date === today);
     const completedIds = todayLog ? (todayLog.completed_habits || []) : [];
-    const completedToday = blockHabits.filter(h => completedIds.includes(h.id)).length;
-    const total = blockHabits.length;
-    const pct = total > 0 ? completedToday / total : 0;
-
-    // Racha: días consecutivos con al menos 1 hábito del bloque completado
+    const dueToday = blockHabits.filter(h => isHabitDue(h, today));
+    const completedToday = dueToday.filter(h => completedIds.includes(h.id)).length;
+    const total = dueToday.length, pct = total > 0 ? completedToday / total : 0;
+    const resting = blockHabits.length > 0 && dueToday.length === 0;
     let streak = 0;
-    if (blockHabits.length > 0) {
-      for (let i = 0; i < 365; i++) {
-        const checkDate = i === 0 ? today : subDays(today, i);
-        const log = logs.find(l => l.date === checkDate);
-        const ids = log ? (log.completed_habits || []) : [];
-        const anyDone = blockHabits.some(h => ids.includes(h.id));
-        if (anyDone) streak++;
-        else if (i > 0) break; // rompe racha (día 0 = hoy, puede ser 0 sin romper)
-      }
+    if (blockHabits.length > 0) for (let i = 0; i < 365; i++) {
+      const checkDate = i === 0 ? today : subDays(today, i);
+      const dueThatDay = blockHabits.filter(h => isHabitDue(h, checkDate));
+      if (!dueThatDay.length) continue;
+      const log = logs.find(l => l.date === checkDate), ids = log ? (log.completed_habits || []) : [];
+      if (dueThatDay.some(h => ids.includes(h.id))) streak++;
+      else if (i > 0) break;
     }
-
-    // Ítem Habitór del día: buscar primer hábito de tipo habitor en este bloque
     let habitorItem = null;
     const habitorHabit = blockHabits.find(h => h.type === 'habitor');
     if (habitorHabit) {
@@ -179,28 +174,14 @@ const Habitos = (() => {
         if (item) habitorItem = item.label;
       }
     }
-
-    // Tipos presentes (para badge)
-    const hasHabitor = blockHabits.some(h => h.type === 'habitor');
-    const hasHabitod = blockHabits.some(h => h.type === 'habitod');
-    const hasUnhabit = blockHabits.some(h => h.type === 'unhabit');
-
     return {
-      id: block.id,
-      x: block.x,
-      y: block.y,
-      width: BLOCK_W,
-      height: BLOCK_H,
-      _type: 'block',
-      _name: block.name,
-      _habitCount: total,
-      _completedToday: completedToday,
-      _pct: pct,
-      _streak: streak,
+      id: block.id, x: block.x, y: block.y, width: BLOCK_W, height: BLOCK_H,
+      _type: 'block', _name: block.name, _habitCount: total, _totalAll: blockHabits.length,
+      _resting: resting, _completedToday: completedToday, _pct: pct, _streak: streak,
       _habitorItem: habitorItem,
-      _hasHabitor: hasHabitor,
-      _hasHabitod: hasHabitod,
-      _hasUnhabit: hasUnhabit,
+      _hasHabitor: blockHabits.some(h => h.type === 'habitor'),
+      _hasHabitod: blockHabits.some(h => h.type === 'habitod'),
+      _hasUnhabit: blockHabits.some(h => h.type === 'unhabit'),
       render: (ctx, node, cam, t) => renderBlockNode(ctx, node, t),
     };
   }
@@ -239,12 +220,11 @@ const Habitos = (() => {
     if (reachableHabits.length > 0) {
       let total = 0, done = 0;
       for (let i = 0; i < 7; i++) {
-        const d = subDays(today, i);
-        const log = logs.find(l => l.date === d);
+        const d = subDays(today, i), log = logs.find(l => l.date === d);
         const ids = log ? (log.completed_habits || []) : [];
         reachableHabits.forEach(h => {
-          total++;
-          if (ids.includes(h.id)) done++;
+          if (!countsForProgress(h) || !isHabitDue(h, d)) return;
+          total++; if (ids.includes(h.id)) done++;
         });
       }
       consistencyPct = total > 0 ? Math.round((done / total) * 100) : 0;
@@ -292,6 +272,21 @@ const Habitos = (() => {
     const completed = node._completedToday || 0;
     const streak = node._streak || 0;
     const habitorItem = node._habitorItem || null;
+
+    // ── Bloque en descanso: se comporta como si no tuviera hábitos hoy ──
+    if (node._resting) {
+      ctx.save();
+      ctx.globalAlpha = 0.55;
+      roundRectPath(ctx, 0, 0, W, H, 10);
+      ctx.fillStyle = '#0b0b0b'; ctx.fill();
+      roundRectPath(ctx, 0, 0, W, H, 10);
+      ctx.strokeStyle = '#1c1c1c'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = '#777'; ctx.font = '500 11px Inter, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(truncateText(ctx, node._name || 'Sin nombre', W - 8), W / 2, -8);
+      ctx.fillStyle = '#555'; ctx.font = '10px JetBrains Mono, monospace';
+      ctx.fillText('DESCANSO', W / 2, H / 2 + 3);
+      ctx.restore(); return;
+    }
 
     // ── Color de borde por estado ──
     let borderColor = '#2a2a2a';
@@ -394,7 +389,7 @@ const Habitos = (() => {
       ctx.restore();
     }
 
-    if (total === 0) {
+    if ((node._totalAll || 0) === 0) {
       // Sin hábitos aún
       ctx.fillStyle = '#2a2a2a';
       ctx.font = '11px Inter, sans-serif';
@@ -1258,11 +1253,6 @@ const Habitos = (() => {
     });
   }
 
-    const snapToggle = el('toggle-snap');
-    if (snapToggle) {
-      snapToggle.onchange = () => engine && engine.setSnap(snapToggle.checked);
-    }
-
     const habitData = {
       name,
       type,
@@ -1443,7 +1433,9 @@ const Habitos = (() => {
     const identity = Identities.find(id);
     const label = block ? block.name : identity ? identity.label : id;
 
-    setText('confirm-text', `¿Eliminar "${label}"? Las conexiones también se eliminarán.`);
+    setText('confirm-text', block
+      ? `¿Eliminar "${label}"? Sus hábitos y conexiones también se eliminarán.`
+      : `¿Eliminar "${label}"? Sus conexiones también se eliminarán.`);
     Habitos._pendingDeleteFn = () => {
       if (block) Blocks.remove(id);
       else if (identity) Identities.remove(id);
