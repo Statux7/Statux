@@ -137,11 +137,8 @@ function calculateStreak(logs, habits) {
 }
 
 function getTrend(logs, habits) {
-  const recent = calculateConsistency(logs, habits, 3);
-  const older = calculateConsistency(logs.filter(l => {
-    const cutoff = subDays(todayStr(), 3);
-    return l.date < cutoff;
-  }), habits, 4);
+  const recent = calculateConsistency(logs, habits, 3, 0);
+  const older = calculateConsistency(logs, habits, 4, 3);
   if (recent > older + 5) return { symbol: '↑', direction: 'up' };
   if (recent < older - 5) return { symbol: '↓', direction: 'down' };
   return { symbol: '→', direction: 'stable' };
@@ -162,40 +159,38 @@ function getDomainLevel(pct) {
   return { label: 'Iniciado', level: 1 };
 }
 
-function getMostConsistentHabit(logs, habits) {
-  if (!habits.length) return null;
-  let best = null;
-  habits.filter(h => h.active).forEach(h => {
+/* Umbrales de análisis. En DEV se relajan al mínimo para poder probar sin esperar. */
+function analysisThresholds() {
+  return isDevMode() ? { minAge: 0, minDue: 1 } : { minAge: 3, minDue: 3 };
+}
+
+/* Tasa por hábito en los últimos N días (SIN contar hoy: el día no ha terminado) */
+function getHabitRates(logs, habits, windowDays) {
+  const today = todayStr();
+  return habits.filter(h => h.active && countsForProgress(h)).map(h => {
     let due = 0, done = 0;
-    for (let i = 0; i < 14; i++) {
-      const d = subDays(todayStr(), i);
-      if (!isHabitDue(h, d)) continue;
+    for (let i = 1; i <= windowDays; i++) {
+      const st = getDayStats(logs, habits, subDays(today, i));
+      if (!st.scheduledIds.includes(h.id)) continue;
       due++;
-      const log = logs.find(l => l.date === d);
-      if (log && (log.completed_habits || []).includes(h.id)) done++;
+      if (st.log && (st.log.completed_habits || []).includes(h.id)) done++;
     }
-    const rate = due > 0 ? Math.round((done / due) * 100) : 0;
-    if (!best || rate > best.rate) best = { habit: h, rate };
+    const ageDays = h.created_date ? daysBetween(getDateStr(h.created_date), today) : 999;
+    return { habit: h, due, done, rate: due > 0 ? Math.round((done / due) * 100) : 0, ageDays };
   });
-  return best;
+}
+
+function getMostConsistentHabit(logs, habits) {
+  const rates = getHabitRates(logs, habits, 14).filter(r => r.due > 0);
+  if (!rates.length) return null;
+  return rates.reduce((a, b) => (b.rate > a.rate || (b.rate === a.rate && b.due > a.due)) ? b : a);
 }
 
 function getMostAbandonedHabit(logs, habits) {
-  if (!habits.length) return null;
-  let worst = null;
-  habits.filter(h => h.active).forEach(h => {
-    let due = 0, done = 0;
-    for (let i = 0; i < 14; i++) {
-      const d = subDays(todayStr(), i);
-      if (!isHabitDue(h, d)) continue;
-      due++;
-      const log = logs.find(l => l.date === d);
-      if (log && (log.completed_habits || []).includes(h.id)) done++;
-    }
-    const rate = due > 0 ? Math.round((done / due) * 100) : 0;
-    if (!worst || rate < worst.rate) worst = { habit: h, rate };
-  });
-  return worst;
+  const { minAge, minDue } = analysisThresholds();
+  const rates = getHabitRates(logs, habits, 14).filter(r => r.ageDays >= minAge && r.due >= minDue);
+  if (!rates.length) return null;
+  return rates.reduce((a, b) => b.rate < a.rate ? b : a);
 }
 
 /* --- Identity weekly report --- */
@@ -228,7 +223,7 @@ function getWeeklyIdentityReport(logs, habits) {
 /* --- Data maturity --- */
 /**
  * Nivel de madurez del sistema (0–3).
- * 0 = observando  → cuenta < 7 días Y < 10 registros válidos
+ * 0 = observando; 1 = tendencia; 2 = alertas; 3 = informe avanzado
  * 1 = básico      → 7+ días O 10+ registros válidos
  * 2 = análisis    → 14+ días Y 10+ registros válidos
  * 3 = completo    → 30+ días Y 30+ registros válidos
@@ -236,22 +231,18 @@ function getWeeklyIdentityReport(logs, habits) {
  * "Registro válido" = día en que completed_habits.length > 0
  */
 function getDataMaturity(logs, habits) {
-  if (isDevMode()) return 3;   // DEV: análisis siempre desbloqueado
+  if (isDevMode()) return 3;     // DEV: análisis siempre desbloqueado
   if (!habits.length) return 0;
-  const oldest = habits.reduce((min, h) => {
-    const d = h.created_date ? new Date(h.created_date) : new Date();
-    return d < min ? d : min;
-  }, new Date());
-  const daysSinceStart = Math.floor((Date.now() - oldest.getTime()) / 86400000);
   const today = todayStr();
+  const oldestStr = habits.map(h => getDateStr(h.created_date || new Date())).sort()[0];
+  const daysSinceStart = daysBetween(oldestStr, today);
   const validDays = new Set(
-    logs
-      .filter(l => l.date <= today && (l.completed_habits || []).some(id => habits.some(h => h.id === id)))
-      .map(l => l.date)
+    logs.filter(l => l.completed_habits && l.completed_habits.length > 0).map(l => l.date)
   ).size;
-  if (daysSinceStart >= 30 && validDays >= 30) return 3;
-  if (daysSinceStart >= 14 && validDays >= 10) return 2;
-  if (daysSinceStart >= 7 || validDays >= 10) return 1;
+
+  if (daysSinceStart >= 14 && validDays >= 10) return 3;
+  if (daysSinceStart >= 3 && validDays >= 2) return 2;
+  if (daysSinceStart >= 3) return 1;
   return 0;
 }
 
@@ -263,51 +254,29 @@ function getDataMaturity(logs, habits) {
  */
 /**
  * Cuenta el tiempo que falta para cumplir los dos requisitos del análisis:
- * 14 días desde el primer hábito y 10 días distintos con actividad válida.
+ * antigüedad y días distintos con actividad válida.
  */
 function getDaysRemainingToMaturity(logs, habits) {
   if (!habits.length) {
-    return { daysRemaining: 14, validDaysRemaining: 10, message: 'Crea un hábito para comenzar a reunir datos.' };
+    return { daysRemaining: 3, validDaysRemaining: 2, message: 'Crea un hábito para comenzar a reunir datos.' };
   }
-
-  const oldest = habits.reduce((min, h) => {
-    const created = h.created_date ? new Date(h.created_date) : new Date();
-    return created < min ? created : min;
-  }, new Date());
-  const millisecondsPerDay = 86400000;
-  const remainingMs = Math.max(0, oldest.getTime() + 14 * millisecondsPerDay - Date.now());
-  const daysRemaining = Math.ceil(remainingMs / millisecondsPerDay);
-  const validHabitIds = new Set(habits.map(h => h.id));
-  const validDays = new Set(logs
-    .filter(l => l.date <= todayStr() && (l.completed_habits || []).some(id => validHabitIds.has(id)))
-    .map(l => l.date)
+  const today = todayStr();
+  const oldestStr = habits.map(h => getDateStr(h.created_date || new Date())).sort()[0];
+  const daysSinceStart = daysBetween(oldestStr, today);
+  const daysRemaining = Math.max(0, 3 - daysSinceStart);
+  const validDays = new Set(
+    logs
+      .filter(l => l.date <= today && (l.completed_habits || []).some(id => habits.some(h => h.id === id)))
+      .map(l => l.date)
   ).size;
-  const validDaysRemaining = Math.max(0, 10 - validDays);
-
+  const validDaysRemaining = Math.max(0, 2 - validDays);
   if (daysRemaining === 0 && validDaysRemaining === 0) {
     return { daysRemaining, validDaysRemaining, message: 'El análisis está listo.' };
   }
-
   const parts = [];
-  if (remainingMs > 0) {
-    const totalMinutes = Math.ceil(remainingMs / 60000);
-    const days = Math.floor(totalMinutes / 1440);
-    const hours = Math.floor((totalMinutes % 1440) / 60);
-    const minutes = totalMinutes % 60;
-    const timeParts = [];
-    if (days) timeParts.push(`${days} ${days === 1 ? 'día' : 'días'}`);
-    if (hours) timeParts.push(`${hours} ${hours === 1 ? 'hora' : 'horas'}`);
-    if (minutes || !timeParts.length) timeParts.push(`${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}`);
-    parts.push(`disponible en ${timeParts.join(', ')}`);
-  }
-  if (validDaysRemaining > 0) {
-    parts.push(`faltan ${validDaysRemaining} ${validDaysRemaining === 1 ? 'día' : 'días'} con actividad registrada`);
-  }
-  return {
-    daysRemaining,
-    validDaysRemaining,
-    message: `Análisis ${parts.join('; ')}.`,
-  };
+  if (daysRemaining > 0) parts.push(`disponible en ${daysRemaining} ${daysRemaining === 1 ? 'día' : 'días'}`);
+  if (validDaysRemaining > 0) parts.push(`faltan ${validDaysRemaining} ${validDaysRemaining === 1 ? 'día' : 'días'} con actividad registrada`);
+  return { daysRemaining, validDaysRemaining, message: `Análisis ${parts.join('; ')}.` };
 }
 
 function hasMaturity(logs, habits, level) {
