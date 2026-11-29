@@ -1732,3 +1732,6 @@ input, textarea, select { font-family: inherit; }
 
 .dev-btn:hover { background: #222; color: #fff; border-color: #444; }
 .dev-btn-danger { color: #999; border-color: #3a3a3a; }
+
+.dev-pill-off { opacity: 0.45; border-style: dashed; }
+.dev-pill-off:hover { opacity: 1; }
