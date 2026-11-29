@@ -7,12 +7,24 @@
 const DevTools = (() => {
   const OFF_KEY = 'habitos_dev_off';
   const OFFSET_KEY = 'habitos_dev_offset';
+  const FORCE_KEY = 'habitos_dev_force';
 
   const host = location.hostname;
+  let forceExists = false;
+  let forced = false;
+  try {
+    const forceValue = localStorage.getItem(FORCE_KEY);
+    forceExists = forceValue !== null;
+    forced = forceValue === '1';
+  } catch (e) { /* sin localStorage: se ignora */ }
+
   const isDevHost =
     host === '' || host === 'localhost' || host === '127.0.0.1' ||
     /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host) ||
-    host.includes('--');
+    host.includes('--') ||
+    host.endsWith('.test') || host.endsWith('.local') || host.endsWith('.localhost') ||
+    /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host) ||
+    forced;
 
   try {
     const params = new URLSearchParams(location.search);
@@ -23,6 +35,10 @@ const DevTools = (() => {
   let off = false;
   try { off = localStorage.getItem(OFF_KEY) === '1'; } catch (e) { /* noop */ }
   const enabled = isDevHost && !off;
+
+  if (isDevHost || forceExists) {
+    console.info('[DevTools]', { host, isDevHost, off, enabled });
+  }
 
   /* Días simulados hacia adelante (0 = hoy real) */
   function dayOffset() {
@@ -123,10 +139,25 @@ const DevTools = (() => {
   }
 
   function buildPanel() {
-    if (!enabled || document.getElementById('dev-panel')) return;
+    if (!isDevHost || document.getElementById('dev-panel')) return;
     const wrap = document.createElement('div');
     wrap.id = 'dev-panel';
     wrap.className = 'dev-panel';
+
+    if (off) {
+      const pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = 'dev-pill dev-pill-off';
+      pill.textContent = 'DEV off';
+      pill.addEventListener('click', () => {
+        localStorage.removeItem(OFF_KEY);
+        location.reload();
+      });
+      wrap.appendChild(pill);
+      document.body.appendChild(wrap);
+      return;
+    }
+
     wrap.innerHTML = `
       <div class="dev-menu hidden" id="dev-menu">
         <p class="dev-title">HERRAMIENTAS DEV</p>
@@ -164,5 +195,5 @@ const DevTools = (() => {
 
   document.addEventListener('DOMContentLoaded', buildPanel);
 
-  return { enabled, dayOffset, seedHistory, clearHistory, advanceDay, resetDay, resetAll };
+  return { enabled, isDevHost, dayOffset, seedHistory, clearHistory, advanceDay, resetDay, resetAll };
 })();
