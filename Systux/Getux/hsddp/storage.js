@@ -14,6 +14,7 @@ const KEYS = {
   SILHOUETTE: 'habitos_silhouette',
   CANVAS_VIEW: 'habitos_canvas_view',
   IDENTITY_REPORT: 'habitos_identity_report',
+  PURPOSE_PICK: 'habitos_purpose_pick',
   MIGRATION_V2: 'habitos_migration_v2',
 };
 
@@ -432,6 +433,12 @@ const CanvasView = {
 const IdentityReport = {
   get: () => load(KEYS.IDENTITY_REPORT, { lastShown: null, lastWeekPct: null }),
   save: (data) => save(KEYS.IDENTITY_REPORT, data),
+};
+
+/* --- Propósitos del día: selección fija por jornada --- */
+const PurposePick = {
+  get: () => load(KEYS.PURPOSE_PICK, null),     // { date: 'YYYY-MM-DD', ids: [habitId, ...] }
+  save: (data) => save(KEYS.PURPOSE_PICK, data),
 };
 
 
