@@ -137,8 +137,9 @@ function calculateStreak(logs, habits) {
 }
 
 function getTrend(logs, habits) {
-  const recent = calculateConsistency(logs, habits, 3, 0);
-  const older = calculateConsistency(logs, habits, 4, 3);
+  // Se excluye HOY (el día no ha terminado): reciente = ayer y los 2 días previos
+  const recent = calculateConsistency(logs, habits, 3, 1);
+  const older = calculateConsistency(logs, habits, 4, 4);
   if (recent > older + 5) return { symbol: '↑', direction: 'up' };
   if (recent < older - 5) return { symbol: '↓', direction: 'down' };
   return { symbol: '→', direction: 'stable' };
@@ -223,10 +224,11 @@ function getWeeklyIdentityReport(logs, habits) {
 /* --- Data maturity --- */
 /**
  * Nivel de madurez del sistema (0–3).
- * 0 = observando; 1 = tendencia; 2 = alertas; 3 = informe avanzado
- * 1 = básico      → 7+ días O 10+ registros válidos
- * 2 = análisis    → 14+ días Y 10+ registros válidos
- * 3 = completo    → 30+ días Y 30+ registros válidos
+ * 0 = observando (menos de 3 días de antigüedad)
+ * 1 = tendencia  (3+ días)
+ * 2 = alertas y "más abandonado" (3+ días y 2+ días con actividad)
+ * 3 = informe de identidad (14+ días y 10+ días con actividad)
+ * En modo DEV siempre devuelve 3.
  *
  * "Registro válido" = día en que completed_habits.length > 0
  */
