@@ -165,6 +165,7 @@ const DevTools = (() => {
         <button type="button" class="dev-btn" data-dev="seed14">Sembrar 14 días</button>
         <button type="button" class="dev-btn" data-dev="seed30">Sembrar 30 días</button>
         <button type="button" class="dev-btn" data-dev="clear">Limpiar historial</button>
+        <button type="button" class="dev-btn" data-dev="purpose">Re-sortear propósitos</button>
         <button type="button" class="dev-btn" data-dev="day-plus">Avanzar 1 día</button>
         <button type="button" class="dev-btn" data-dev="day-real">Volver a hoy real</button>
         <button type="button" class="dev-btn dev-btn-danger" data-dev="reset">Reset total</button>
@@ -184,6 +185,7 @@ const DevTools = (() => {
           case 'seed14': seedHistory(14); break;
           case 'seed30': seedHistory(30); break;
           case 'clear': clearHistory(); break;
+          case 'purpose': localStorage.removeItem('habitos_purpose_pick'); window.dispatchEvent(new Event('hashchange')); break;
           case 'day-plus': advanceDay(1); break;
           case 'day-real': resetDay(); break;
           case 'reset': resetAll(); break;
