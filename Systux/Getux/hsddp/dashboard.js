@@ -1,7 +1,7 @@
 /**
  * dashboard.js — Lógica del Dashboard
  */
-/* global Habits, Tasks, Logs, User, el, setText, show, hide, todayStr, subDays, calculateConsistency, calculateStreak, getOperationalStatus, getTrend, getDomainLevel, getMostConsistentHabit, getMostAbandonedHabit, getActiveHabitsForDate, getDayStats, hasMaturity, getDataMaturity, getWeeklyIdentityReport, getDaysRemainingToMaturity, isHabitDue, getHabitRates, analysisThresholds */
+/* global Habits, Tasks, Logs, User, el, setText, show, hide, todayStr, subDays, calculateConsistency, calculateStreak, getOperationalStatus, getTrend, getDomainLevel, getMostConsistentHabit, getMostAbandonedHabit, getActiveHabitsForDate, getDayStats, hasMaturity, getDataMaturity, getWeeklyIdentityReport, getDaysRemainingToMaturity, isHabitDue, getHabitRates, analysisThresholds, PurposePick */
 
 const Dashboard = (() => {
 
@@ -283,22 +283,50 @@ const Dashboard = (() => {
     setText('identity-report-text', report);
   }
 
+  /* ── Propósito del día: 0, 1 o 2 propósitos, fijos durante toda la jornada local ── */
+  function shuffleCopy(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  /* Devuelve los ids elegidos para HOY, o null si todavía no hay nada que elegir.
+   * La elección se guarda en localStorage con la fecha: no cambia al recargar,
+   * cambiar de página ni volver a entrar; solo se renueva cuando empieza un día nuevo. */
+  function pickDailyPurposes(candidates) {
+    const today = todayStr();
+    const saved = PurposePick.get();
+    if (saved && saved.date === today && Array.isArray(saved.ids)) return saved.ids;
+    if (!candidates.length) return null;            // aún no hay propósitos: no se fija la elección
+    const count = Math.floor(Math.random() * 3);    // 0, 1 o 2
+    const ids = shuffleCopy(candidates).slice(0, Math.min(count, candidates.length)).map(h => h.id);
+    PurposePick.save({ date: today, ids });
+    return ids;
+  }
+
   function renderPurposeBlock(habits) {
     const block = el('purpose-block');
     const list = el('purpose-list');
     if (!block || !list) return;
 
-    const withPurpose = habits.filter(h =>
+    const candidates = habits.filter(h =>
       h.type === 'habito' && h.active && (h.purpose || h.benefit)
     );
 
-    if (!withPurpose.length) {
+    const ids = pickDailyPurposes(candidates);
+    // Si un hábito elegido fue eliminado (o se le borró el texto) durante el día, se omite.
+    const shown = (ids || []).map(id => candidates.find(h => h.id === id)).filter(Boolean);
+
+    if (!shown.length) {
       block.classList.add('hidden');
       return;
     }
 
     block.classList.remove('hidden');
-    list.replaceChildren(...withPurpose.map(h => {
+    list.replaceChildren(...shown.map(h => {
       const item = document.createElement('div');
       item.className = 'purpose-item';
 
