@@ -194,8 +194,8 @@ const Dashboard = (() => {
   function generateAlerts(logs, habits) {
     const alerts = [];
     const { minAge, minDue } = analysisThresholds();
-    const recent = calculateConsistency(logs, habits, 3, 0);
-    const older = calculateConsistency(logs, habits, 4, 3);
+    const recent = calculateConsistency(logs, habits, 3, 1);   // sin contar hoy
+    const older = calculateConsistency(logs, habits, 4, 4);
     if (older > 0 && recent < older - 20) {
       alerts.push(`⚠ Descenso de consistencia: ${older}% → ${recent}% en los últimos días.`);
     }
