@@ -6,7 +6,7 @@
  */
 /* global el, setText, show, hide, openModal, closeModal,
    Tasks, Habits, Logs, Blocks, Identities, Connections, Silhouette,
-   CanvasView, User, todayStr, CanvasEngine, isHabitDue, countsForProgress, Dashboard, Calandrier */
+   CanvasView, User, todayStr, IconifyIcons, qsa, CanvasEngine, isHabitDue, countsForProgress, Dashboard, Calandrier */
 
 const Habitos = (() => {
 
@@ -240,6 +240,7 @@ const Habitos = (() => {
       _identity: true,
       _name: identity.label,
       _emoji: identity.emoji || '◈',
+      _icon: identity.icon || null,
       _consistencyPct: consistencyPct,
       _hasHabits: reachableHabits.length > 0,
       render: (ctx, node, cam, t) => renderIdentityNode(ctx, node, t),
@@ -490,10 +491,19 @@ const Habitos = (() => {
     ctx.textAlign = 'center';
     ctx.fillText(truncateText(ctx, node._name || 'Identidad', W - 8), W / 2, -7);
 
-    // ── Emoji central ──
-    ctx.font = '20px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(node._emoji || '◈', W / 2, H / 2 + 5);
+    // ── Icono central (Iconify) o, en identidades antiguas, el emoji guardado ──
+    const iconImg = node._icon ? IconifyIcons.getImage(node._icon, '#d9d9d9') : null;
+    if (iconImg) {
+      const s = 28;                                              // tamaño máximo del icono
+      const ar = iconImg.naturalWidth / iconImg.naturalHeight;   // conserva la proporción
+      const dw = ar >= 1 ? s : s * ar;
+      const dh = ar >= 1 ? s / ar : s;
+      ctx.drawImage(iconImg, W / 2 - dw / 2, H / 2 - dh / 2 - 4, dw, dh);
+    } else if (!node._icon) {
+      ctx.font = '20px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(node._emoji || '◈', W / 2, H / 2 + 5);
+    }
 
     // ── Barra de consistencia (solo si tiene hábitos conectados) ──
     if (hasHabits) {
@@ -1291,6 +1301,126 @@ const Habitos = (() => {
   /* ============================================
      IDENTITY FORM
      ============================================ */
+  /* ============================================
+     IDENTITY FORM + SELECTOR DE ICONOS (Iconify)
+     ============================================ */
+  let _identityIcon = null;        // { id, body, width, height } | null
+  let _iconSearchTouched = false;  // true si el usuario escribió en el buscador de iconos
+  let _iconSearchTimer = null;
+  let _iconSearchAbort = null;
+
+  function iconCell(ic) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'icon-cell' + (_identityIcon && _identityIcon.id === ic.id ? ' active' : '');
+    btn.title = ic.id;
+    btn.dataset.iconId = ic.id;
+    const img = document.createElement('img');           // SIEMPRE <img>, nunca innerHTML con SVG externo
+    img.alt = ic.id;
+    img.src = IconifyIcons.dataUrl(ic, '#d9d9d9');
+    btn.appendChild(img);
+    btn.addEventListener('click', () => {
+      _identityIcon = { id: ic.id, body: ic.body, width: ic.width, height: ic.height };
+      IconifyIcons.addRecent(_identityIcon);
+      renderIconPreview();
+      markActiveIcon();
+      renderRecentIcons();
+    });
+    return btn;
+  }
+
+  function markActiveIcon() {
+    qsa('.icon-cell').forEach(c => {
+      c.classList.toggle('active', !!_identityIcon && c.dataset.iconId === _identityIcon.id);
+    });
+  }
+
+  function renderIconPreview() {
+    const box = el('icon-picker-selected');
+    if (!box) return;
+    const thumb = document.createElement('div');
+    thumb.className = 'icon-picker-thumb';
+    if (_identityIcon) {
+      const img = document.createElement('img');
+      img.alt = '';
+      img.src = IconifyIcons.dataUrl(_identityIcon, '#d9d9d9');
+      thumb.appendChild(img);
+    } else {
+      thumb.textContent = '◈';
+    }
+    const label = document.createElement('span');
+    label.className = 'icon-picker-label';
+    label.textContent = _identityIcon ? _identityIcon.id : 'Sin icono';
+    const nodes = [thumb, label];
+    if (_identityIcon) {
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'btn btn-ghost btn-xs';
+      rm.textContent = 'Quitar';
+      rm.addEventListener('click', () => {
+        _identityIcon = null;
+        renderIconPreview();
+        markActiveIcon();
+      });
+      nodes.push(rm);
+    }
+    box.replaceChildren(...nodes);
+  }
+
+  async function renderRecentIcons() {
+    const wrap = el('icon-recent');
+    const title = el('icon-recent-title');
+    if (!wrap) return;
+    const ids = IconifyIcons.getRecent();
+    if (!ids.length) { wrap.replaceChildren(); if (title) title.classList.add('hidden'); return; }
+    try {
+      const data = await IconifyIcons.getIcons(ids);   // casi siempre sale de la caché local
+      const icons = ids.map(id => data[id] ? { id, ...data[id] } : null).filter(Boolean);
+      wrap.replaceChildren(...icons.map(iconCell));
+      if (title) title.classList.toggle('hidden', !icons.length);
+    } catch (e) {
+      wrap.replaceChildren();
+      if (title) title.classList.add('hidden');
+    }
+  }
+
+  async function runIconSearch(query) {
+    const status = el('icon-picker-status');
+    const grid = el('icon-grid');
+    if (!status || !grid) return;
+    if (_iconSearchAbort) _iconSearchAbort.abort();
+    if (!IconifyIcons.normalizeQuery(query)) {
+      grid.replaceChildren();
+      status.textContent = 'Escribe una palabra para buscar iconos.';
+      return;
+    }
+    _iconSearchAbort = new AbortController();
+    const signal = _iconSearchAbort.signal;
+    status.textContent = 'Buscando…';
+    try {
+      const ids = await IconifyIcons.search(query, signal);
+      if (!ids.length) {
+        grid.replaceChildren();
+        status.textContent = 'Sin resultados. Prueba otra palabra (también funciona en inglés).';
+        return;
+      }
+      const data = await IconifyIcons.getIcons(ids, signal);
+      const icons = ids.map(id => data[id] ? { id, ...data[id] } : null).filter(Boolean);
+      grid.replaceChildren(...icons.map(iconCell));
+      status.textContent = '';
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;      // llegó una búsqueda más nueva
+      grid.replaceChildren();
+      status.textContent = 'No se pudo conectar. Puedes elegir entre tus iconos recientes.';
+    }
+  }
+
+  function scheduleIconSearch(query, immediate) {
+    clearTimeout(_iconSearchTimer);
+    if (immediate) { runIconSearch(query); return; }
+    _iconSearchTimer = setTimeout(() => runIconSearch(query), 350);
+  }
+
   function openIdentityForm(identity) {
     el('identity-edit-id').value = identity ? identity.id : '';
     el('identity-label').value = identity ? identity.label : '';
@@ -1298,19 +1428,32 @@ const Habitos = (() => {
     setText('modal-identity-title', identity ? 'Editar Identidad' : 'Nueva Identidad');
     setText('btn-save-identity', identity ? 'Guardar Cambios' : 'Crear Identidad');
 
-    // Seleccionar emoji activo
-    const currentEmoji = (identity && identity.emoji) || '◈';
-    qsa('.emoji-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.emoji === currentEmoji);
-    });
+    _identityIcon = (identity && identity.icon) ? { ...identity.icon } : null;
+    _iconSearchTouched = false;
+    renderIconPreview();
+    renderRecentIcons();
 
-    // Bind emoji picker
-    qsa('.emoji-btn').forEach(btn => {
-      btn.onclick = () => {
-        qsa('.emoji-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
+    const nameInput = el('identity-label');
+    const searchInput = el('icon-search');
+    if (searchInput) searchInput.value = identity ? identity.label : '';
+    const grid = el('icon-grid');
+    if (grid) grid.replaceChildren();
+    const status = el('icon-picker-status');
+    if (status) status.textContent = '';
+
+    // Mientras el usuario no use el buscador de iconos, el nombre de la identidad lo alimenta
+    nameInput.oninput = () => {
+      if (_iconSearchTouched || !searchInput) return;
+      searchInput.value = nameInput.value;
+      scheduleIconSearch(nameInput.value);
+    };
+    if (searchInput) {
+      searchInput.oninput = () => {
+        _iconSearchTouched = searchInput.value.trim().length > 0;
+        scheduleIconSearch(searchInput.value);
       };
-    });
+    }
+    if (identity && identity.label) scheduleIconSearch(identity.label, true);
 
     // Bind guardar
     const btnSave = el('btn-save-identity');
@@ -1321,19 +1464,16 @@ const Habitos = (() => {
         if (!label) { show('identity-error'); return; }
         hide('identity-error');
 
-        const activeEmoji = qs('.emoji-btn.active');
-        const emoji = activeEmoji ? activeEmoji.dataset.emoji : '◈';
-
         if (identity) {
-          Identities.update(identity.id, { label, emoji });
+          Identities.update(identity.id, { label, icon: _identityIcon });
         } else {
           const cam = engine ? engine.getCamera() : { x: 0, y: 0, scale: 1 };
           const container = el('canvas-container');
           const cx = container ? container.clientWidth / 2 : 300;
-          const cy = container ? container.clientHeight / 2 : 300;
+          const cy = container ? container.clientHeight / 2 : 200;
           const wx = (cx - cam.x) / cam.scale;
           const wy = (cy - cam.y) / cam.scale + 160;
-          Identities.create({ label, emoji, x: wx - IDENTITY_W / 2, y: wy });
+          Identities.create({ label, icon: _identityIcon, x: wx - IDENTITY_W / 2, y: wy });
         }
 
         closeModal('modal-identity');
