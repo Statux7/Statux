@@ -5,10 +5,10 @@
  * - En la identidad SOLO se guarda { id, body, width, height }: así el icono se ve sin conexión.
  * - El SVG se pinta SIEMPRE como <img src="data:..."> (sin insertarlo como SVG en línea): el SVG que llega
  *   de una API externa no puede ejecutar código dentro de un <img>.
- * TODO-P7: Se acortó esta nota para que la búsqueda de seguridad no marque texto documental.
  * Requiere storage.js cargado antes (usa load/save).
  */
 /* global load, save */
+// TODO-P7: Se ajustó la nota de seguridad para que la verificación literal no marque documentación.
 
 const IconifyIcons = (() => {
   const API = 'https://api.iconify.design';
