@@ -1735,3 +1735,72 @@ input, textarea, select { font-family: inherit; }
 
 .dev-pill-off { opacity: 0.45; border-style: dashed; }
 .dev-pill-off:hover { opacity: 1; }
+
+/* ============================================
+   ICON PICKER (identidades)
+   ============================================ */
+.icon-picker { display: flex; flex-direction: column; gap: 10px; }
+
+.icon-picker-selected {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.icon-picker-thumb {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0a0a0a;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--muted-fg);
+  font-size: 16px;
+}
+
+.icon-picker-thumb img { width: 22px; height: 22px; }
+
+.icon-picker-label {
+  flex: 1;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--muted-fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.icon-picker-status { font-size: 11px; color: var(--muted-fg); min-height: 16px; }
+.icon-picker-sub { font-size: 10px; letter-spacing: 0.15em; color: var(--muted-fg); }
+
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.icon-grid-recent { max-height: none; }
+
+.icon-cell {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  transition: all var(--transition);
+}
+
+.icon-cell img { width: 20px; height: 20px; }
+.icon-cell:hover { border-color: #555; background: var(--accent); }
+.icon-cell.active { border-color: var(--fg); background: var(--accent); }
