@@ -555,20 +555,15 @@
           <p class="form-error hidden" id="identity-error">Nombre requerido.</p>
         </div>
         <div class="form-group">
-          <label class="form-label">Emoji</label>
-          <div class="emoji-picker" id="emoji-picker">
-            <button type="button" class="emoji-btn active" data-emoji="◈">◈</button>
-            <button type="button" class="emoji-btn" data-emoji="💪">💪</button>
-            <button type="button" class="emoji-btn" data-emoji="🧠">🧠</button>
-            <button type="button" class="emoji-btn" data-emoji="📚">📚</button>
-            <button type="button" class="emoji-btn" data-emoji="🎯">🎯</button>
-            <button type="button" class="emoji-btn" data-emoji="⚡">⚡</button>
-            <button type="button" class="emoji-btn" data-emoji="🔥">🔥</button>
-            <button type="button" class="emoji-btn" data-emoji="🌱">🌱</button>
-            <button type="button" class="emoji-btn" data-emoji="👁">👁</button>
-            <button type="button" class="emoji-btn" data-emoji="✦">✦</button>
-            <button type="button" class="emoji-btn" data-emoji="◉">◉</button>
-            <button type="button" class="emoji-btn" data-emoji="⬡">⬡</button>
+          <label class="form-label">Icono</label>
+          <div class="icon-picker">
+            <div class="icon-picker-selected" id="icon-picker-selected"></div>
+            <input type="text" id="icon-search" class="form-input"
+                   placeholder="Busca un icono (ej: ejercicio, mente, dinero)" autocomplete="off" />
+            <p class="icon-picker-status" id="icon-picker-status"></p>
+            <div class="icon-grid" id="icon-grid"></div>
+            <p class="icon-picker-sub hidden" id="icon-recent-title">RECIENTES</p>
+            <div class="icon-grid icon-grid-recent" id="icon-recent"></div>
           </div>
         </div>
       </div>
@@ -673,6 +668,7 @@
   <script src="./router.js"></script>
   <script src="./canvas.js"></script>
   <script src="./dashboard.js"></script>
+  <script src="./icons.js"></script>
   <script src="./habitos.js"></script>
   <script src="./calandrier.js"></script>
   <script src="./app.js"></script>
