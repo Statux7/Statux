@@ -2157,3 +2157,9 @@ input, textarea, select { font-family: inherit; }
    ============================================ */
 .welcome-step-title { display: none; }
 
+/* Dashboard: filas de Unhábits dentro de "Rutinas de hoy" */
+.today-item.unhabit-row { cursor: default; }
+.today-item.unhabit-row:hover { background: var(--muted); }
+.today-item.unhabit-row .today-check { border-style: dashed; border-color: #666; }
+.today-item.unhabit-row.relapsed .today-check { background: #e5e5e5; border-color: #e5e5e5; color: #000; }
+.today-item.unhabit-row .today-item-name { color: var(--secondary-fg); font-style: italic; }
