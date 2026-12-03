@@ -213,8 +213,9 @@ const Dashboard = (() => {
     const todayLog = logs.find(l => l.date === today);
     const completedIds = todayLog ? (todayLog.completed_habits || []) : [];
     const dueHabits = getActiveHabitsForDate(habits, today);
+    const unhabits = habits.filter(h => h.type === 'unhabit' && h.active);
 
-    if (!dueHabits.length) {
+    if (!dueHabits.length && !unhabits.length) {
       container.innerHTML = '<p class="today-empty">No hay rutinas para hoy.</p>';
       return;
     }
@@ -237,6 +238,52 @@ const Dashboard = (() => {
         render();
       });
     });
+
+    // ── Unhábits: botón "Ocurrió" / "Deshacer" y días limpios (igual que en el Focus Day) ──
+    if (unhabits.length) {
+      const sep = document.createElement('div');
+      sep.className = 'focus-day-separator';
+      const sepLabel = document.createElement('span');
+      sepLabel.className = 'focus-day-separator-label';
+      sepLabel.textContent = 'UNHÁBITS';
+      sep.appendChild(sepLabel);
+      container.appendChild(sep);
+      unhabits.forEach(h => container.appendChild(buildUnhabitRow(h, today)));
+    }
+  }
+
+  function buildUnhabitRow(h, today) {
+    const relapsed = ((h.type_data && h.type_data.relapse_dates) || []).includes(today);
+    const row = document.createElement('div');
+    row.className = 'today-item unhabit-row' + (relapsed ? ' relapsed' : '');
+    row.dataset.type = 'unhabit';
+    row.dataset.id = h.id;
+
+    const check = document.createElement('div');
+    check.className = 'today-check';
+    check.textContent = relapsed ? '!' : '';
+
+    const name = document.createElement('span');
+    name.className = 'today-item-name';
+    name.textContent = h.name || '';
+
+    const info = document.createElement('span');
+    info.className = 'unhabit-clean-days';
+    info.textContent = relapsed ? 'recaída hoy' : `${Habits.cleanDays(h.id)}d limpios`;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'focus-day-relapse-btn' + (relapsed ? ' relapsed' : '');
+    btn.textContent = relapsed ? 'Deshacer' : 'Ocurrió';
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (relapsed) Habits.removeRelapse(h.id, today);
+      else Habits.addRelapse(h.id, today);
+      render();
+    });
+
+    row.append(check, name, info, btn);
+    return row;
   }
 
   function renderTodayTasks(tasks, today) {
