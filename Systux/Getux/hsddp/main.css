@@ -1804,3 +1804,356 @@ input, textarea, select { font-family: inherit; }
 .icon-cell img { width: 20px; height: 20px; }
 .icon-cell:hover { border-color: #555; background: var(--accent); }
 .icon-cell.active { border-color: var(--fg); background: var(--accent); }
+
+/* ============================================
+   BLOCK MODAL
+   ============================================ */
+.block-habits-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+
+.block-habits-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.block-habits-count {
+  font-size: 11px;
+  color: var(--muted-fg);
+  font-family: var(--font-mono);
+  margin-left: 4px;
+}
+
+.block-habits-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.block-habit-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--muted);
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.block-habit-type {
+  font-size: 9px;
+  font-family: var(--font-mono);
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-weight: 700;
+}
+
+.block-habit-type.habito  { background: #ffffff11; color: #888; }
+.block-habit-type.habitor { background: #ffffff1a; color: #bbb; }
+.block-habit-type.habitod { background: transparent; color: #999; border: 1px dashed #444; }
+.block-habit-type.unhabit { background: transparent; color: #ddd; border: 1px dashed #666; }
+
+.block-habit-name { flex: 1; }
+
+.block-habit-remove {
+  background: none;
+  border: none;
+  color: var(--muted-fg);
+  font-size: 13px;
+  padding: 0 4px;
+  transition: color var(--transition);
+}
+
+.block-habit-remove:hover { color: var(--destructive); }
+
+/* ============================================
+   HABIT TYPE SELECTOR
+   ============================================ */
+.type-selector-hint {
+  font-size: 12px;
+  color: var(--muted-fg);
+  margin-bottom: 4px;
+}
+
+.type-selector-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.type-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  text-align: left;
+  transition: all var(--transition);
+}
+
+.type-card:hover {
+  border-color: var(--fg);
+  background: var(--accent);
+}
+
+.type-card-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.type-card-desc {
+  font-size: 11px;
+  color: var(--muted-fg);
+  line-height: 1.4;
+}
+
+/* ============================================
+   HABIT FORM (tipo dinámico)
+   ============================================ */
+.habit-type-badge-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.habit-type-badge {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  background: #ffffff11;
+  color: var(--muted-fg);
+  border: 1px solid var(--border);
+}
+
+.habit-type-badge.habito  { color: #aaa; border-color: #333; }
+.habit-type-badge.habitor { color: #bbb; border-color: #555; background: #ffffff0d; }
+.habit-type-badge.habitod { color: #999; border-color: #444; border-style: dashed; background: transparent; }
+.habit-type-badge.unhabit { color: #ddd; border-color: #666; border-style: dashed; background: transparent; }
+
+.habit-type-fields { display: flex; flex-direction: column; gap: 14px; }
+.habit-type-fields.hidden { display: none !important; }
+
+/* Habitór items */
+.habitor-items-input {
+  display: flex;
+  gap: 6px;
+}
+
+.habitor-items-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+  min-height: 24px;
+}
+
+.habitor-item-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  font-size: 11px;
+  color: var(--secondary-fg);
+}
+
+.habitor-item-remove {
+  background: none;
+  border: none;
+  color: var(--muted-fg);
+  font-size: 12px;
+  padding: 0;
+  line-height: 1;
+  transition: color var(--transition);
+}
+
+.habitor-item-remove:hover { color: var(--destructive); }
+
+/* ============================================
+   IDENTITY MODAL
+   ============================================ */
+.emoji-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.emoji-btn {
+  width: 36px;
+  height: 36px;
+  font-size: 18px;
+  border-radius: 8px;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition);
+  line-height: 1;
+}
+
+.emoji-btn:hover { border-color: #555; background: var(--accent); }
+.emoji-btn.active { border-color: var(--fg); background: var(--accent); }
+
+/* ============================================
+   CONNECT MODAL
+   ============================================ */
+.connect-modal-hint {
+  font-size: 12px;
+  color: var(--muted-fg);
+}
+
+.connect-options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.connect-option-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  text-align: left;
+  font-size: 12px;
+  color: var(--secondary-fg);
+  transition: all var(--transition);
+  width: 100%;
+}
+
+.connect-option-btn:hover { border-color: #555; color: var(--fg); background: var(--accent); }
+.connect-option-btn.selected { border-color: var(--fg); color: var(--fg); background: var(--accent); }
+
+.connect-option-type {
+  font-size: 9px;
+  font-family: var(--font-mono);
+  color: var(--muted-fg);
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--border);
+  margin-left: auto;
+}
+
+/* ============================================
+   WELCOME STEP GENDER (onboarding)
+   ============================================ */
+.welcome-gender-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.welcome-gender-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 12px;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 500;
+  transition: all var(--transition);
+}
+
+.welcome-gender-btn:hover { border-color: var(--fg); background: var(--accent); }
+
+.welcome-gender-icon { font-size: 22px; line-height: 1; color: var(--secondary-fg); }
+
+/* ============================================
+   UNHABIT (solo grises)
+   ============================================ */
+.type-card-unhabit { border-style: dashed; }
+.type-card-unhabit:hover { border-color: #888; }
+.type-card-unhabit .type-card-label { color: #ddd; }
+
+.unhabit-info-box {
+  background: #ffffff08;
+  border: 1px dashed #333;
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.unhabit-info-title { font-size: 11px; font-weight: 600; color: var(--secondary-fg); letter-spacing: 0.08em; }
+.unhabit-info-text { font-size: 11px; color: var(--muted-fg); line-height: 1.6; }
+
+/* Focus Day: separador y filas de unhábits */
+.focus-day-separator {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 2px;
+}
+
+.focus-day-separator::before,
+.focus-day-separator::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #2a2a2a;
+}
+
+.focus-day-separator-label {
+  font-size: 9px;
+  font-family: var(--font-mono);
+  color: var(--muted-fg);
+  letter-spacing: 0.15em;
+}
+
+.focus-day-item.unhabit-item .focus-day-check { border-style: dashed; border-color: #666; }
+.focus-day-item.unhabit-item.relapsed .focus-day-check { background: #e5e5e5; border-color: #e5e5e5; color: #000; }
+.focus-day-item.unhabit-item.relapsed { opacity: 1; }
+.focus-day-item.unhabit-item .focus-day-name { color: var(--secondary-fg); font-style: italic; }
+
+.focus-day-relapse-btn {
+  font-size: 9px;
+  font-family: var(--font-mono);
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid #555;
+  background: transparent;
+  color: var(--secondary-fg);
+  white-space: nowrap;
+  transition: all var(--transition);
+}
+
+.focus-day-relapse-btn:hover { background: #ffffff14; color: var(--fg); }
+.focus-day-relapse-btn.relapsed { border-color: #888; background: #ffffff14; }
+
+.unhabit-clean-days {
+  font-size: 9px;
+  font-family: var(--font-mono);
+  color: var(--secondary-fg);
+  padding: 1px 6px;
+  border-radius: 3px;
+  border: 1px solid #333;
+  white-space: nowrap;
+}
+
+/* ============================================
+   ONBOARDING: título de paso (cada paso ya trae su propia etiqueta)
+   ============================================ */
+.welcome-step-title { display: none; }
+
