@@ -49,6 +49,24 @@ function countsForProgress(h) {
   return h.type !== 'unhabit' && h.type !== 'habitod';
 }
 
+/* --- Unhabits: efecto en la identidad --- */
+const UNHABIT_PENALTY = 8;        // puntos (%) que resta CADA recaída a las identidades conectadas
+const UNHABIT_WINDOW_DAYS = 7;    // misma ventana que la consistencia de identidad
+
+/* Recaídas de los unhábits dados dentro de los últimos `days` días (hoy incluido) */
+function countRelapses(unhabits, days) {
+  const today = todayStr();
+  const from = subDays(today, days - 1);
+  let n = 0;
+  unhabits.forEach(h => {
+    ((h.type_data && h.type_data.relapse_dates) || []).forEach(d => {
+      if (d >= from && d <= today) n++;
+    });
+  });
+  return n;
+}
+
+
 function isHabitDue(habit, dateStr) {
   if (!habit.active) return false;
 
