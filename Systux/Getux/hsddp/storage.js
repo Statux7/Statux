@@ -127,8 +127,9 @@ const Habits = {
   find: (id) => Habits.list().find(h => h.id === id),
   byBlock: (blockId) => Habits.list().filter(h => h.block_id === blockId),
 
-  /* Registrar una recaída de unhabit para una fecha dada */
+  /* Registrar una recaída de unhabit. Solo se puede registrar HOY. */
   addRelapse: (id, dateStr) => {
+    if (dateStr !== todayStr()) return;
     const h = Habits.find(id);
     if (!h || h.type !== 'unhabit') return;
     const dates = (h.type_data && h.type_data.relapse_dates) || [];
@@ -139,30 +140,24 @@ const Habits = {
     }
   },
 
-  /* Quitar una recaída de unhabit (el usuario se equivocó al registrar) */
+  /* Quitar la recaída de HOY (el usuario se equivocó al registrar) */
   removeRelapse: (id, dateStr) => {
+    if (dateStr !== todayStr()) return;
     const h = Habits.find(id);
     if (!h || h.type !== 'unhabit') return;
     const dates = ((h.type_data && h.type_data.relapse_dates) || []).filter(d => d !== dateStr);
     Habits.update(id, { type_data: { ...h.type_data, relapse_dates: dates } });
   },
 
-  /* Días limpios: días consecutivos desde hoy hacia atrás sin recaída */
+  /* Días limpios: días transcurridos desde la última recaída (o desde que se creó el Unhabit).
+   * Recaída hoy → 0. Recaída ayer → 1. Un Unhabit creado hoy sin recaídas → 0. */
   cleanDays: (id) => {
     const h = Habits.find(id);
     if (!h || h.type !== 'unhabit') return 0;
-    const dates = new Set((h.type_data && h.type_data.relapse_dates) || []);
-    let count = 0;
-    const today = new Date();
-    for (let i = 0; i < 365; i++) {
-      const d = new Date(today);
-      d.setDate(d.getDate() - i);
-      const ds = getDateStr(d);
-      if (dates.has(ds)) break;
-      count++;
-    }
-    // El día de hoy cuenta como limpio si no hay recaída hoy
-    return count;
+    const today = todayStr();
+    const past = ((h.type_data && h.type_data.relapse_dates) || []).filter(d => d <= today).sort();
+    const since = past.length ? past[past.length - 1] : getDateStr(h.created_date || new Date());
+    return Math.max(0, daysBetween(since, today));
   },
 };
 
