@@ -6,7 +6,7 @@
  */
 /* global el, setText, show, hide, openModal, closeModal,
    Tasks, Habits, Logs, Blocks, Identities, Connections, Silhouette,
-   CanvasView, User, todayStr, IconifyIcons, qsa, CanvasEngine, isHabitDue, countsForProgress, Dashboard, Calandrier */
+   CanvasView, User, todayStr, IconifyIcons, qsa, CanvasEngine, isHabitDue, countsForProgress, countRelapses, UNHABIT_PENALTY, UNHABIT_WINDOW_DAYS, Dashboard, Calandrier */
 
 const Habitos = (() => {
 
@@ -152,19 +152,39 @@ const Habitos = (() => {
     const blockHabits = habits.filter(h => h.block_id === block.id);
     const todayLog = logs.find(l => l.date === today);
     const completedIds = todayLog ? (todayLog.completed_habits || []) : [];
-    const dueToday = blockHabits.filter(h => isHabitDue(h, today));
+
+    // Hábitos que suman al progreso y TOCAN hoy (frecuencia, descanso, pausa)
+    const countable = blockHabits.filter(countsForProgress);
+    const dueToday = countable.filter(h => isHabitDue(h, today));
     const completedToday = dueToday.filter(h => completedIds.includes(h.id)).length;
-    const total = dueToday.length, pct = total > 0 ? completedToday / total : 0;
-    const resting = blockHabits.length > 0 && dueToday.length === 0;
+    const total = dueToday.length;
+    const pct = total > 0 ? completedToday / total : 0;
+
+    // Unhábits: no suman al progreso, pero cada uno tiene su propio punto
+    const unhabits = blockHabits.filter(h => h.type === 'unhabit' && h.active);
+    const relapsedToday = h => ((h.type_data && h.type_data.relapse_dates) || []).includes(today);
+    const dots = [
+      ...dueToday.map(h => ({ kind: completedIds.includes(h.id) ? 'done' : 'pending' })),
+      ...unhabits.map(h => ({ kind: relapsedToday(h) ? 'relapse' : 'clean' })),
+    ];
+
+    // Un bloque sin unhábits cuyos hábitos no tocan hoy se comporta como "en descanso"
+    const resting = countable.length > 0 && dueToday.length === 0 && unhabits.length === 0;
+
+    // Racha: días con al menos 1 hábito (que suma) completado. Un día de descanso ni suma ni rompe.
     let streak = 0;
-    if (blockHabits.length > 0) for (let i = 0; i < 365; i++) {
-      const checkDate = i === 0 ? today : subDays(today, i);
-      const dueThatDay = blockHabits.filter(h => isHabitDue(h, checkDate));
-      if (!dueThatDay.length) continue;
-      const log = logs.find(l => l.date === checkDate), ids = log ? (log.completed_habits || []) : [];
-      if (dueThatDay.some(h => ids.includes(h.id))) streak++;
-      else if (i > 0) break;
+    if (countable.length > 0) {
+      for (let i = 0; i < 365; i++) {
+        const checkDate = i === 0 ? today : subDays(today, i);
+        const dueThatDay = countable.filter(h => isHabitDue(h, checkDate));
+        if (!dueThatDay.length) continue;
+        const log = logs.find(l => l.date === checkDate);
+        const ids = log ? (log.completed_habits || []) : [];
+        if (dueThatDay.some(h => ids.includes(h.id))) streak++;
+        else if (i > 0) break;
+      }
     }
+
     let habitorItem = null;
     const habitorHabit = blockHabits.find(h => h.type === 'habitor');
     if (habitorHabit) {
@@ -174,14 +194,16 @@ const Habitos = (() => {
         if (item) habitorItem = item.label;
       }
     }
+
     return {
       id: block.id, x: block.x, y: block.y, width: BLOCK_W, height: BLOCK_H,
       _type: 'block', _name: block.name, _habitCount: total, _totalAll: blockHabits.length,
+      _dots: dots,
       _resting: resting, _completedToday: completedToday, _pct: pct, _streak: streak,
       _habitorItem: habitorItem,
       _hasHabitor: blockHabits.some(h => h.type === 'habitor'),
       _hasHabitod: blockHabits.some(h => h.type === 'habitod'),
-      _hasUnhabit: blockHabits.some(h => h.type === 'unhabit'),
+      _hasUnhabit: unhabits.length > 0,
       render: (ctx, node, cam, t) => renderBlockNode(ctx, node, t),
     };
   }
@@ -214,20 +236,31 @@ const Habitos = (() => {
 
     // Hábitos de los bloques alcanzados
     const reachableHabits = habits.filter(h => h.block_id && reachableBlockIds.has(h.block_id) && h.active);
+    const reachableUnhabits = reachableHabits.filter(h => h.type === 'unhabit');
+    const reachableCountable = reachableHabits.filter(countsForProgress);
 
-    // Consistencia últimos 7 días
-    let consistencyPct = 0;
-    if (reachableHabits.length > 0) {
+    // Consistencia últimos 7 días (solo hábitos que suman y que tocaban cada día)
+    let base = null;
+    if (reachableCountable.length > 0) {
       let total = 0, done = 0;
       for (let i = 0; i < 7; i++) {
         const d = subDays(today, i), log = logs.find(l => l.date === d);
         const ids = log ? (log.completed_habits || []) : [];
-        reachableHabits.forEach(h => {
-          if (!countsForProgress(h) || !isHabitDue(h, d)) return;
+        reachableCountable.forEach(h => {
+          if (!isHabitDue(h, d)) return;
           total++; if (ids.includes(h.id)) done++;
         });
       }
-      consistencyPct = total > 0 ? Math.round((done / total) * 100) : 0;
+      base = total > 0 ? Math.round((done / total) * 100) : 0;
+    } else if (reachableUnhabits.length > 0) {
+      base = 100;     // solo hay unhábits: se parte de 100% y únicamente restan las recaídas
+    }
+
+    // Cada recaída de los últimos 7 días resta UNHABIT_PENALTY puntos
+    let consistencyPct = 0;
+    if (base !== null) {
+      const relapses = countRelapses(reachableUnhabits, UNHABIT_WINDOW_DAYS);
+      consistencyPct = Math.max(0, base - UNHABIT_PENALTY * relapses);
     }
 
     return {
@@ -407,44 +440,68 @@ const Habitos = (() => {
       ctx.fillText(truncateText(ctx, habitorItem, W - 16), W / 2, H / 2 - 16);
     }
 
-    // ── Puntos de hábitos ──
+    // ── Puntos de hábitos: cada uno con su estado ──
+    //    done = completado (verde) · pending = pendiente · clean = unhabit sin recaída hoy (punteado)
+    //    relapse = unhabit con recaída hoy (blanco con "!", igual que en el Focus Day)
+    const dots = node._dots || [];
     const dotR = 5;
     const dotSpacing = 14;
     const dotsY = habitorItem ? H / 2 + 2 : H / 2 - 6;
-    const startX = W / 2 - ((total - 1) * dotSpacing) / 2;
+    const startX = W / 2 - ((dots.length - 1) * dotSpacing) / 2;
 
-    for (let i = 0; i < total; i++) {
-      const done = i < completed;
+    dots.forEach((dot, i) => {
+      const x = startX + i * dotSpacing;
       ctx.beginPath();
-      ctx.arc(startX + i * dotSpacing, dotsY, dotR, 0, Math.PI * 2);
-      ctx.fillStyle = done ? '#4ade80' : '#252525';
-      ctx.fill();
-      ctx.strokeStyle = done ? '#4ade8088' : '#3a3a3a';
+      ctx.arc(x, dotsY, dotR, 0, Math.PI * 2);
+      if (dot.kind === 'done') {
+        ctx.fillStyle = '#4ade80';
+        ctx.strokeStyle = '#4ade8088';
+      } else if (dot.kind === 'relapse') {
+        ctx.fillStyle = '#e5e5e5';
+        ctx.strokeStyle = '#ffffff';
+      } else if (dot.kind === 'clean') {
+        ctx.fillStyle = '#161616';
+        ctx.strokeStyle = '#777';
+      } else {
+        ctx.fillStyle = '#252525';
+        ctx.strokeStyle = '#3a3a3a';
+      }
       ctx.lineWidth = 1;
-      ctx.stroke();
-    }
-
-    // ── Barra de progreso ──
-    const barH = 3;
-    const barX = 12;
-    const barW = W - 24;
-    const barY = H - 14;
-
-    roundRectPath(ctx, barX, barY, barW, barH, 2);
-    ctx.fillStyle = '#1e1e1e';
-    ctx.fill();
-
-    if (pct > 0) {
-      roundRectPath(ctx, barX, barY, barW * pct, barH, 2);
-      ctx.fillStyle = pct === 1 ? '#4ade80' : '#fbbf24';
       ctx.fill();
-    }
+      if (dot.kind === 'clean') ctx.setLineDash([2, 2]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (dot.kind === 'relapse') {
+        ctx.fillStyle = '#000';
+        ctx.font = '700 8px JetBrains Mono, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('!', x, dotsY + 3);
+      }
+    });
 
-    // Porcentaje
-    ctx.fillStyle = '#404040';
-    ctx.font = '9px JetBrains Mono, monospace';
-    ctx.textAlign = 'right';
-    ctx.fillText(Math.round(pct * 100) + '%', W - 8, barY - 3);
+    // ── Barra de progreso (solo si hay hábitos que suman hoy) ──
+    if (total > 0) {
+      const barH = 3;
+      const barX = 12;
+      const barW = W - 24;
+      const barY = H - 14;
+
+      roundRectPath(ctx, barX, barY, barW, barH, 2);
+      ctx.fillStyle = '#1e1e1e';
+      ctx.fill();
+
+      if (pct > 0) {
+        roundRectPath(ctx, barX, barY, barW * pct, barH, 2);
+        ctx.fillStyle = pct === 1 ? '#4ade80' : '#fbbf24';
+        ctx.fill();
+      }
+
+      // Porcentaje
+      ctx.fillStyle = '#404040';
+      ctx.font = '9px JetBrains Mono, monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(Math.round(pct * 100) + '%', W - 8, barY - 3);
+    }
   }
 
   function renderIdentityNode(ctx, node, t) {
@@ -1247,9 +1304,11 @@ const Habitos = (() => {
       };
     } else if (type === 'unhabit') {
       const desc = el('unhabit-description') ? el('unhabit-description').value.trim() : '';
+      // Al EDITAR un Unhabit se conservan sus recaídas (antes se reiniciaban a [])
+      const prev = el('habit-edit-id').value ? Habits.find(el('habit-edit-id').value) : null;
       type_data = {
         description: desc,
-        relapse_dates: [],   // se llena con Habits.addRelapse() / removeRelapse()
+        relapse_dates: (prev && prev.type_data && prev.type_data.relapse_dates) || [],
       };
     }
 
