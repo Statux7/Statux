@@ -2163,3 +2163,14 @@ input, textarea, select { font-family: inherit; }
 .today-item.unhabit-row .today-check { border-style: dashed; border-color: #666; }
 .today-item.unhabit-row.relapsed .today-check { background: #e5e5e5; border-color: #e5e5e5; color: #000; }
 .today-item.unhabit-row .today-item-name { color: var(--secondary-fg); font-style: italic; }
+
+/* Habitór: ítem del día */
+.habitor-today {
+  font-size: 10px;
+  font-family: var(--font-mono);
+  color: var(--secondary-fg);
+  padding: 1px 6px;
+  border: 1px solid #333;
+  border-radius: 3px;
+  white-space: nowrap;
+}
