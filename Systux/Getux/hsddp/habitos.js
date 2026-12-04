@@ -6,7 +6,7 @@
  */
 /* global el, setText, show, hide, openModal, closeModal,
    Tasks, Habits, Logs, Blocks, Identities, Connections, Silhouette,
-   CanvasView, User, todayStr, IconifyIcons, qsa, CanvasEngine, isHabitDue, countsForProgress, countRelapses, UNHABIT_PENALTY, UNHABIT_WINDOW_DAYS, Dashboard, Calandrier */
+   CanvasView, User, todayStr, IconifyIcons, qsa, CanvasEngine, isHabitDue, countsForProgress, countRelapses, UNHABIT_PENALTY, UNHABIT_WINDOW_DAYS, habitorItemLabel, escapeHtml, Dashboard, Calandrier */
 
 const Habitos = (() => {
 
@@ -882,6 +882,7 @@ const Habitos = (() => {
           <div class="focus-day-item ${done ? 'done' : ''}" data-habit-id="${h.id}" data-habit-type="normal">
             <div class="focus-day-check">${done ? '✓' : ''}</div>
             <span class="focus-day-name">${h.name}</span>
+            ${(h.type === 'habitor' && habitorItemLabel(h)) ? `<span class="habitor-today">${escapeHtml(habitorItemLabel(h))}</span>` : ''}
             ${typeBadge ? `<span class="focus-day-type-badge">${typeBadge}</span>` : ''}
           </div>`;
       });
@@ -1282,11 +1283,16 @@ const Habitos = (() => {
         el('habit-error').textContent = 'Añade al menos un ítem al repositorio.';
         return;
       }
+      // Al EDITAR se conserva el ítem actual (y su fecha) si sigue existiendo; al CREAR se sortea uno
+      const prev = el('habit-edit-id').value ? Habits.find(el('habit-edit-id').value) : null;
+      const prevTd = (prev && prev.type_data) || {};
+      const keep = _habitorItems.find(it => it.id === prevTd.current_item_id);
+      const current = keep || Habits.pickHabitorItem(_habitorItems, null);
       type_data = {
         items: _habitorItems,
         rotation_days: parseInt(el('habitor-rotation-days').value) || 1,
-        current_item_id: _habitorItems[0] ? _habitorItems[0].id : null,
-        current_item_set_date: todayStr(),
+        current_item_id: current ? current.id : null,
+        current_item_set_date: keep ? (prevTd.current_item_set_date || todayStr()) : todayStr(),
       };
     } else if (type === 'habitod') {
       const msg = el('habitod-message').value.trim();
