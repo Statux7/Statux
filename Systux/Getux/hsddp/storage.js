@@ -127,6 +127,36 @@ const Habits = {
   find: (id) => Habits.list().find(h => h.id === id),
   byBlock: (blockId) => Habits.list().filter(h => h.block_id === blockId),
 
+  /* Habitór: elige un ítem al azar (distinto del actual si hay más de uno) */
+  pickHabitorItem: (items, currentId) => {
+    const pool = items.length > 1 ? items.filter(it => it.id !== currentId) : items;
+    return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+  },
+
+  /* Rota el ítem de cada Habitór cuyo plazo (rotation_days) ya venció.
+   * Es idempotente: llamarla varias veces el mismo día no cambia nada. Un solo guardado. */
+  rotateAll: () => {
+    const today = todayStr();
+    let changed = false;
+    const habits = Habits.list().map(h => {
+      if (h.type !== 'habitor' || !h.active) return h;
+      const td = h.type_data || {};
+      const items = td.items || [];
+      if (!items.length) return h;
+      const days = Math.max(1, parseInt(td.rotation_days, 10) || 1);
+      const hasCurrent = items.some(it => it.id === td.current_item_id);
+      const since = td.current_item_set_date;
+      const expired = !hasCurrent || !since || daysBetween(since, today) >= days;
+      if (!expired) return h;
+      const next = Habits.pickHabitorItem(items, hasCurrent ? td.current_item_id : null);
+      if (!next) return h;
+      changed = true;
+      return { ...h, type_data: { ...td, current_item_id: next.id, current_item_set_date: today }, updated_date: now() };
+    });
+    if (changed) save(KEYS.HABITS, habits);
+    return changed;
+  },
+
   /* Registrar una recaída de unhabit. Solo se puede registrar HOY. */
   addRelapse: (id, dateStr) => {
     if (dateStr !== todayStr()) return;
@@ -244,14 +274,22 @@ const Logs = {
   },
   /* Foto de los hábitos programados de UN día (se guarda en el log) */
   snapshotDay: (dateStr) => {
-    const due = Habits.list().filter(h => h.active && countsForProgress(h) && isHabitDue(h, dateStr));
-    if (!due.length && !Logs.get(dateStr)) return;     // no crear logs vacíos
+    const habits = Habits.list();
+    const due = habits.filter(h => h.active && countsForProgress(h) && isHabitDue(h, dateStr));
+    // Unhábits con recaída ese día: se congelan en el log junto con el resto del día
+    const relapsed = habits.filter(h => h.type === 'unhabit' && h.active &&
+      ((h.type_data && h.type_data.relapse_dates) || []).includes(dateStr));
+    if (!due.length && !relapsed.length && !Logs.get(dateStr)) return;     // no crear logs vacíos
     const names = {};
     due.forEach(h => { names[h.id] = h.name; });
+    const relapseNames = {};
+    relapsed.forEach(h => { relapseNames[h.id] = h.name; });
     Logs.upsert(dateStr, {
       scheduled_habits: due.map(h => h.id),
       names,
       total_habits: due.length,
+      relapses: relapsed.map(h => h.id),
+      relapse_names: relapseNames,
     });
   },
   snapshotToday: () => Logs.snapshotDay(todayStr()),
@@ -272,11 +310,17 @@ const Logs = {
         const due = habits.filter(h => h.active && countsForProgress(h) && isHabitDue(h, d));
         const names = {};
         due.forEach(h => { names[h.id] = h.name; });
+        const relapsed = habits.filter(h => h.type === 'unhabit' && h.active &&
+          ((h.type_data && h.type_data.relapse_dates) || []).includes(d));
+        const relapseNames = {};
+        relapsed.forEach(h => { relapseNames[h.id] = h.name; });
         byDate.set(d, {
           ...(existing || { date: d, completed_habits: [] }),
           scheduled_habits: due.map(h => h.id),
           names,
           total_habits: due.length,
+          relapses: relapsed.map(h => h.id),
+          relapse_names: relapseNames,
         });
       }
       d = addDays(d, 1);
