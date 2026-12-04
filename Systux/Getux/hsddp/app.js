@@ -1,10 +1,11 @@
 /**
  * app.js — Inicialización y orquestación principal
  */
-/* global Logs, User, el, setText, Router, Dashboard, Habitos, Calandrier, Migrations, todayStr */
+/* global Logs, Habits, User, el, setText, Router, Dashboard, Habitos, Calandrier, Migrations, todayStr */
 
 document.addEventListener('DOMContentLoaded', () => {
   Migrations.run();
+  Habits.rotateAll();
   Logs.purgeOld(60);
   Logs.closePastDays();
   Logs.snapshotToday();
@@ -150,6 +151,7 @@ function handleDayRollover() {
   const nowDay = todayStr();
   if (nowDay === _currentDay) return;
   _currentDay = nowDay;
+  Habits.rotateAll();
   Logs.closePastDays();
   Logs.snapshotToday();
   window.dispatchEvent(new Event('hashchange'));   // re-renderiza la página actual
