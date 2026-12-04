@@ -49,6 +49,19 @@ function countsForProgress(h) {
   return h.type !== 'unhabit' && h.type !== 'habitod';
 }
 
+/* Etiqueta del ítem actual de un Habitór (o null) */
+function habitorItemLabel(h) {
+  const td = (h && h.type_data) || {};
+  const it = (td.items || []).find(x => x.id === td.current_item_id);
+  return it ? it.label : null;
+}
+
+function escapeHtml(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
 /* --- Unhabits: efecto en la identidad --- */
 const UNHABIT_PENALTY = 8;        // puntos (%) que resta CADA recaída a las identidades conectadas
 const UNHABIT_WINDOW_DAYS = 7;    // misma ventana que la consistencia de identidad
@@ -95,24 +108,39 @@ function isHabitDue(habit, dateStr) {
 
 
 
+/* Recaídas de unhábits en una fecha (cálculo en vivo con los hábitos actuales) */
+function liveRelapseCount(habits, dateStr) {
+  return habits.filter(h => h.type === 'unhabit' && h.active &&
+    ((h.type_data && h.type_data.relapse_dates) || []).includes(dateStr)).length;
+}
+
 /* Estadística de UN día.
- * Días pasados: usa la foto guardada en el log (scheduled_habits) → inmutable.
- * Hoy y futuro: calcula con los hábitos actuales. */
+ * Días pasados: usa la foto guardada en el log (hábitos programados y recaídas) → inmutable.
+ * Hoy y futuro: calcula con los hábitos actuales.
+ * Cada recaída de un Unhabit resta UNHABIT_PENALTY puntos al porcentaje del día
+ * (solo si ese día había hábitos programados). `completed`/`total` NO se tocan:
+ * la racha sigue dependiendo únicamente de los hábitos completados. */
 function getDayStats(logs, habits, dateStr) {
   const today = todayStr();
   const log = logs.find(l => l.date === dateStr) || null;
-  let scheduledIds;
-  if (dateStr < today && log && Array.isArray(log.scheduled_habits)) {
-    scheduledIds = log.scheduled_habits;
-  } else {
-    scheduledIds = getActiveHabitsForDate(habits, dateStr).map(h => h.id);
-  }
+  const frozen = dateStr < today && log && Array.isArray(log.scheduled_habits);
+  const scheduledIds = frozen
+    ? log.scheduled_habits
+    : getActiveHabitsForDate(habits, dateStr).map(h => h.id);
   const completedSet = new Set(log ? (log.completed_habits || []) : []);
   const completed = scheduledIds.filter(id => completedSet.has(id)).length;
   const total = scheduledIds.length;
+
+  const relapses = (dateStr < today && log && Array.isArray(log.relapses))
+    ? log.relapses.length
+    : liveRelapseCount(habits, dateStr);
+
+  const basePct = total > 0 ? (completed / total) * 100 : 0;
+  const rawPct = total > 0 ? Math.max(0, basePct - UNHABIT_PENALTY * relapses) : 0;
   return {
-    scheduledIds, completed, total,
-    pct: total > 0 ? Math.round((completed / total) * 100) : 0,
+    scheduledIds, completed, total, relapses,
+    pct: Math.round(rawPct),
+    effective: total > 0 ? (total * rawPct) / 100 : 0,
     log,
   };
 }
@@ -130,7 +158,7 @@ function calculateConsistency(logs, habits, days, offset = 0) {
   for (let i = offset; i < offset + days; i++) {
     const st = getDayStats(logs, habits, subDays(today, i));
     total += st.total;
-    done += st.completed;
+    done += st.effective;
   }
   return total === 0 ? 0 : Math.round((done / total) * 100);
 }
