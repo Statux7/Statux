@@ -48,6 +48,7 @@ const DevTools = (() => {
   }
 
   function refreshApp() {
+    if (typeof Habits !== 'undefined' && typeof Habits.rotateAll === 'function') Habits.rotateAll();
     if (typeof Logs !== 'undefined') {
       if (typeof Logs.closePastDays === 'function') Logs.closePastDays();
       if (typeof Logs.snapshotToday === 'function') Logs.snapshotToday();
