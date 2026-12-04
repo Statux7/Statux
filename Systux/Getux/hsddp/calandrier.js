@@ -1,7 +1,7 @@
 /**
  * calandrier.js — Vista de calendario mensual
  */
-/* global el, setText, Habits, Tasks, Logs, getDateStr, todayStr, calculateConsistency, getOperationalStatus, getTrend, getActiveHabitsForDate, getDayStats, openModal, closeModal */
+/* global el, setText, Habits, Tasks, Logs, getDateStr, todayStr, calculateConsistency, getOperationalStatus, getTrend, getActiveHabitsForDate, getDayStats, UNHABIT_PENALTY, openModal, closeModal */
 
 const Calandrier = (() => {
   let currentMonth = new Date();
@@ -125,7 +125,7 @@ const Calandrier = (() => {
 
     // Performance block
     if (st.total) {
-      html += `<div class="day-perf">${st.completed}/${st.total} rutinas — ${st.pct}%</div>`;
+      html += `<div class="day-perf">${st.completed}/${st.total} rutinas — ${st.pct}%${st.relapses ? ` · ${st.relapses} recaída${st.relapses === 1 ? '' : 's'} (−${UNHABIT_PENALTY}% c/u)` : ''}</div>`;
     }
 
     if (isPast && !isToday) {
