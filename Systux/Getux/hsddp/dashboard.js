@@ -1,7 +1,7 @@
 /**
  * dashboard.js — Lógica del Dashboard
  */
-/* global Habits, Tasks, Logs, User, el, setText, show, hide, todayStr, subDays, calculateConsistency, calculateStreak, getOperationalStatus, getTrend, getDomainLevel, getMostConsistentHabit, getMostAbandonedHabit, getActiveHabitsForDate, getDayStats, hasMaturity, getDataMaturity, getWeeklyIdentityReport, getDaysRemainingToMaturity, isHabitDue, getHabitRates, analysisThresholds, PurposePick */
+/* global Habits, Tasks, Logs, User, el, setText, show, hide, todayStr, subDays, calculateConsistency, calculateStreak, getOperationalStatus, getTrend, getDomainLevel, getMostConsistentHabit, getMostAbandonedHabit, getActiveHabitsForDate, getDayStats, hasMaturity, getDataMaturity, getWeeklyIdentityReport, getDaysRemainingToMaturity, isHabitDue, getHabitRates, analysisThresholds, PurposePick, habitorItemLabel, escapeHtml */
 
 const Dashboard = (() => {
 
@@ -226,6 +226,7 @@ const Dashboard = (() => {
         <div class="today-item ${done ? 'completed' : ''}" data-id="${h.id}" data-type="habit">
           <div class="today-check">${done ? '✓' : ''}</div>
           <span class="today-item-name">${h.name}</span>
+          ${(h.type === 'habitor' && habitorItemLabel(h)) ? `<span class="habitor-today">${escapeHtml(habitorItemLabel(h))}</span>` : ''}
           <span class="priority-dot ${h.priority || 'medium'}"></span>
         </div>`;
     }).join('');
