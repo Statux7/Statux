@@ -6,7 +6,7 @@
  */
 /* global el, setText, show, hide, openModal, closeModal,
    Tasks, Habits, Logs, Blocks, Identities, Connections, Silhouette,
-   CanvasView, User, todayStr, IconifyIcons, qsa, CanvasEngine, isHabitDue, countsForProgress, countRelapses, UNHABIT_PENALTY, UNHABIT_WINDOW_DAYS, habitorItemLabel, escapeHtml, Dashboard, Calandrier */
+   CanvasView, User, todayStr, IconifyIcons, qsa, CanvasEngine, isHabitDue, countsForProgress, countRelapses, UNHABIT_PENALTY, UNHABIT_WINDOW_DAYS, habitorItemLabel, escapeHtml, habitodRows, habitodStatus, habitodSubtitle, habitodFirstDue, Dashboard, Calandrier */
 
 const Habitos = (() => {
 
@@ -163,13 +163,15 @@ const Habitos = (() => {
     // Unhábits: no suman al progreso, pero cada uno tiene su propio punto
     const unhabits = blockHabits.filter(h => h.type === 'unhabit' && h.active);
     const relapsedToday = h => ((h.type_data && h.type_data.relapse_dates) || []).includes(today);
+    const pendingHabitods = blockHabits.filter(h => h.type === 'habitod' && ['due', 'overdue'].includes(habitodStatus(h, today).state));
     const dots = [
       ...dueToday.map(h => ({ kind: completedIds.includes(h.id) ? 'done' : 'pending' })),
+      ...pendingHabitods.map(() => ({ kind: 'habitod' })),
       ...unhabits.map(h => ({ kind: relapsedToday(h) ? 'relapse' : 'clean' })),
     ];
 
     // Un bloque sin unhábits cuyos hábitos no tocan hoy se comporta como "en descanso"
-    const resting = countable.length > 0 && dueToday.length === 0 && unhabits.length === 0;
+    const resting = countable.length > 0 && dueToday.length === 0 && unhabits.length === 0 && pendingHabitods.length === 0;
 
     // Racha: días con al menos 1 hábito (que suma) completado. Un día de descanso ni suma ni rompe.
     let streak = 0;
@@ -459,6 +461,8 @@ const Habitos = (() => {
       } else if (dot.kind === 'relapse') {
         ctx.fillStyle = '#e5e5e5';
         ctx.strokeStyle = '#ffffff';
+      } else if (dot.kind === 'habitod') {
+        ctx.fillStyle = '#161616'; ctx.strokeStyle = '#e5e5e5';
       } else if (dot.kind === 'clean') {
         ctx.fillStyle = '#161616';
         ctx.strokeStyle = '#777';
@@ -865,8 +869,9 @@ const Habitos = (() => {
     const normalHabits = habits.filter(h => h.type !== 'unhabit' && h.type !== 'habitod' && isHabitDue(h, today));
     const unhábits = habits.filter(h => h.type === 'unhabit');
     const todayTasks = Tasks.list().filter(task => task.due_date === today);
+    const habitodList = habitodRows(habits, today);
 
-    if (!normalHabits.length && !unhábits.length && !todayTasks.length) {
+    if (!normalHabits.length && !unhábits.length && !habitodList.length && !todayTasks.length) {
       list.innerHTML = '<p class="focus-day-empty">Sin hábitos para hoy.</p>';
       return;
     }
@@ -884,6 +889,21 @@ const Habitos = (() => {
             <span class="focus-day-name">${h.name}</span>
             ${(h.type === 'habitor' && habitorItemLabel(h)) ? `<span class="habitor-today">${escapeHtml(habitorItemLabel(h))}</span>` : ''}
             ${typeBadge ? `<span class="focus-day-type-badge">${typeBadge}</span>` : ''}
+          </div>`;
+      });
+    }
+
+    // ── Habitóds: toca hoy / pendiente / hecho hoy ──
+    if (habitodList.length) {
+      html += `<div class="focus-day-separator"><span class="focus-day-separator-label">HABITÓDS</span></div>`;
+      habitodList.forEach(({ habit: h, status }) => {
+        const done = status.state === 'done';
+        const msg = (h.type_data && h.type_data.message) || '';
+        html += `
+          <div class="focus-day-item habitod-item ${done ? 'done' : ''}" data-habit-id="${h.id}" data-habit-type="habitod" data-done="${done}">
+            <div class="focus-day-check">${done ? '✓' : ''}</div>
+            <div class="focus-day-habitod-text"><span class="focus-day-name">${escapeHtml(h.name)}</span>${done ? '' : `<span class="habitod-msg">${escapeHtml(msg)}</span>`}</div>
+            <span class="focus-day-type-badge">${escapeHtml(habitodSubtitle(status))}</span>
           </div>`;
       });
     }
@@ -908,7 +928,7 @@ const Habitos = (() => {
             <span class="focus-day-name">${h.name}</span>
             ${!relapedToday
               ? `<span class="unhabit-clean-days">${cleanDays}d limpios</span>`
-              : `<span class="focus-day-type-badge" style="color:#fb923c">recaída</span>`
+              : `<span class="focus-day-type-badge">recaída</span>`
             }
             <button class="focus-day-relapse-btn ${relapedToday ? 'relapsed' : ''}"
                     data-habit-id="${h.id}" data-relapsed="${relapedToday}">
@@ -942,6 +962,12 @@ const Habitos = (() => {
         refreshCanvas();
       });
     });
+
+    // Habitóds: clic = hecho / deshacer (solo hoy)
+    list.querySelectorAll('[data-habit-type="habitod"]').forEach(item => item.addEventListener('click', () => {
+      if (item.dataset.done === 'true') Habits.undoHabitod(item.dataset.habitId); else Habits.completeHabitod(item.dataset.habitId);
+      renderFocusDay(); refreshCanvas(); if (Dashboard) Dashboard.render();
+    }));
 
     // Toggle y eliminación de tareas del día
     list.querySelectorAll('.focus-day-task').forEach(item => {
@@ -1176,9 +1202,15 @@ const Habitos = (() => {
     renderHabitorItems();
 
     // Campos Habitód
-    el('habitod-every-days').value = (habit && habit.type_data && habit.type_data.every_days) || 7;
-    el('habitod-message').value = (habit && habit.type_data && habit.type_data.message) || '';
-    el('habitod-persist-days').value = (habit && habit.type_data && habit.type_data.persist_days) || 3;
+    const htd = (habit && habit.type_data) || {};
+    el('habitod-every-days').value = htd.every_days || 7;
+    el('habitod-message').value = htd.message || '';
+    el('habitod-persist-days').value = (htd.persist_days === undefined || htd.persist_days === null) ? 3 : htd.persist_days;
+    el('habitod-mode').value = htd.schedule_mode === 'weekdays' ? 'weekdays' : 'interval';
+    el('habitod-start-date').value = htd.start_date || todayStr();
+    const habitodDays = htd.weekdays || [];
+    qsa('.hday-btn').forEach(btn => btn.classList.toggle('active', habitodDays.includes(parseInt(btn.dataset.day, 10))));
+    toggleHabitodMode(el('habitod-mode').value);
 
     // Campos Unhabit
     const unhabitDesc = el('unhabit-description');
@@ -1208,6 +1240,13 @@ const Habitos = (() => {
       const fields = el('fields-' + t);
       if (fields) fields.classList.toggle('hidden', t !== type);
     });
+  }
+
+  function toggleHabitodMode(mode) {
+    const interval = el('habitod-interval-group');
+    const weekdays = el('habitod-weekdays-group');
+    if (interval) interval.classList.toggle('hidden', mode === 'weekdays');
+    if (weekdays) weekdays.classList.toggle('hidden', mode !== 'weekdays');
   }
 
   function toggleCustomDays(freq) {
@@ -1241,6 +1280,11 @@ const Habitos = (() => {
     qsa('.day-btn').forEach(btn => {
       btn.onclick = () => btn.classList.toggle('active');
     });
+
+    // Habitód: modo de programación y días de la semana
+    const habitodModeSel = el('habitod-mode');
+    if (habitodModeSel) habitodModeSel.onchange = () => toggleHabitodMode(habitodModeSel.value);
+    qsa('.hday-btn').forEach(btn => { btn.onclick = () => btn.classList.toggle('active'); });
 
     // Añadir ítem Habitór
     const btnAddItem = el('btn-add-habitor-item');
@@ -1296,18 +1340,24 @@ const Habitos = (() => {
       };
     } else if (type === 'habitod') {
       const msg = el('habitod-message').value.trim();
-      if (!msg) {
-        show('habit-error');
-        el('habit-error').textContent = 'El mensaje de notificación es obligatorio.';
-        return;
-      }
-      type_data = {
-        every_days: parseInt(el('habitod-every-days').value) || 7,
-        message: msg,
-        persist_days: parseInt(el('habitod-persist-days').value) || 3,
-        last_triggered_date: null,
-        pending_until: null,
-      };
+      if (!msg) { show('habit-error'); el('habit-error').textContent = 'El mensaje de notificación es obligatorio.'; return; }
+      const mode = el('habitod-mode').value === 'weekdays' ? 'weekdays' : 'interval';
+      const weekdays = qsa('.hday-btn.active').map(b => parseInt(b.dataset.day, 10)).sort();
+      if (mode === 'weekdays' && !weekdays.length) { show('habit-error'); el('habit-error').textContent = 'Elige al menos un día de la semana.'; return; }
+      const every = Math.max(1, parseInt(el('habitod-every-days').value, 10) || 7);
+      const rawPersist = parseInt(el('habitod-persist-days').value, 10);
+      const persist = Number.isNaN(rawPersist) ? 3 : Math.max(0, Math.min(14, rawPersist));
+      const today = todayStr();
+      let start = el('habitod-start-date').value || today;
+      if (start < today) start = today;
+      const prev = el('habit-edit-id').value ? Habits.find(el('habit-edit-id').value) : null;
+      const ptd = (prev && prev.type_data) || {};
+      const sameSchedule = !!prev && !!ptd.next_due && ptd.schedule_mode === mode && (mode === 'weekdays'
+        ? JSON.stringify((ptd.weekdays || []).slice().sort()) === JSON.stringify(weekdays)
+        : parseInt(ptd.every_days, 10) === every && ptd.start_date === start);
+      type_data = { schedule_mode: mode, every_days: every, weekdays: mode === 'weekdays' ? weekdays : [], message: msg, persist_days: persist, start_date: start,
+        next_due: sameSchedule ? ptd.next_due : habitodFirstDue({ schedule_mode: mode, weekdays }, start),
+        done_dates: ptd.done_dates || [], missed_dates: ptd.missed_dates || [], last_done: ptd.last_done || null };
     } else if (type === 'unhabit') {
       const desc = el('unhabit-description') ? el('unhabit-description').value.trim() : '';
       // Al EDITAR un Unhabit se conservan sus recaídas (antes se reiniciaban a [])
