@@ -1,7 +1,7 @@
 /**
  * dashboard.js — Lógica del Dashboard
  */
-/* global Habits, Tasks, Logs, User, el, setText, show, hide, todayStr, subDays, calculateConsistency, calculateStreak, getOperationalStatus, getTrend, getDomainLevel, getMostConsistentHabit, getMostAbandonedHabit, getActiveHabitsForDate, getDayStats, hasMaturity, getDataMaturity, getWeeklyIdentityReport, getDaysRemainingToMaturity, isHabitDue, getHabitRates, analysisThresholds, PurposePick, habitorItemLabel, escapeHtml */
+/* global Habits, Tasks, Logs, User, el, setText, show, hide, todayStr, subDays, calculateConsistency, calculateStreak, getOperationalStatus, getTrend, getDomainLevel, getMostConsistentHabit, getMostAbandonedHabit, getActiveHabitsForDate, getDayStats, hasMaturity, getDataMaturity, getWeeklyIdentityReport, getDaysRemainingToMaturity, isHabitDue, getHabitRates, analysisThresholds, PurposePick, habitorItemLabel, escapeHtml, habitodRows, habitodSubtitle */
 
 const Dashboard = (() => {
 
@@ -214,8 +214,9 @@ const Dashboard = (() => {
     const completedIds = todayLog ? (todayLog.completed_habits || []) : [];
     const dueHabits = getActiveHabitsForDate(habits, today);
     const unhabits = habits.filter(h => h.type === 'unhabit' && h.active);
+    const habitodList = habitodRows(habits, today);
 
-    if (!dueHabits.length && !unhabits.length) {
+    if (!dueHabits.length && !unhabits.length && !habitodList.length) {
       container.innerHTML = '<p class="today-empty">No hay rutinas para hoy.</p>';
       return;
     }
@@ -240,6 +241,14 @@ const Dashboard = (() => {
       });
     });
 
+    // ── Habitóds: toca hoy / pendiente / hecho hoy ──
+    if (habitodList.length) {
+      const hsep = document.createElement('div'); hsep.className = 'focus-day-separator';
+      const hlabel = document.createElement('span'); hlabel.className = 'focus-day-separator-label'; hlabel.textContent = 'HABITÓDS';
+      hsep.appendChild(hlabel); container.appendChild(hsep);
+      habitodList.forEach(({ habit: h, status }) => container.appendChild(buildHabitodRow(h, status)));
+    }
+
     // ── Unhábits: botón "Ocurrió" / "Deshacer" y días limpios (igual que en el Focus Day) ──
     if (unhabits.length) {
       const sep = document.createElement('div');
@@ -251,6 +260,20 @@ const Dashboard = (() => {
       container.appendChild(sep);
       unhabits.forEach(h => container.appendChild(buildUnhabitRow(h, today)));
     }
+  }
+
+  function buildHabitodRow(h, status) {
+    const done = status.state === 'done';
+    const row = document.createElement('div'); row.className = 'today-item habitod-row' + (done ? ' completed' : '');
+    row.dataset.type = 'habitod'; row.dataset.id = h.id;
+    const check = document.createElement('div'); check.className = 'today-check'; check.textContent = done ? '✓' : '';
+    const text = document.createElement('div'); text.className = 'habitod-text';
+    const name = document.createElement('span'); name.className = 'today-item-name'; name.textContent = h.name || ''; text.appendChild(name);
+    if (!done) { const msg = document.createElement('span'); msg.className = 'habitod-msg'; msg.textContent = (h.type_data && h.type_data.message) || ''; text.appendChild(msg); }
+    const info = document.createElement('span'); info.className = 'unhabit-clean-days'; info.textContent = habitodSubtitle(status);
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'focus-day-relapse-btn'; btn.textContent = done ? 'Deshacer' : 'Hecho';
+    btn.addEventListener('click', e => { e.stopPropagation(); if (done) Habits.undoHabitod(h.id); else Habits.completeHabitod(h.id); render(); });
+    row.append(check, text, info, btn); return row;
   }
 
   function buildUnhabitRow(h, today) {
