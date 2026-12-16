@@ -62,6 +62,83 @@ function escapeHtml(s) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+/* --- Habitód: acción programada con recordatorio --- */
+
+function isHabitPausedOn(h, dateStr) {
+  if (!h.paused) return false;
+  return dateStr >= (h.paused_from || '0000-00-00') && dateStr <= (h.paused_until || '9999-12-31');
+}
+
+/* Primera fecha posterior a dateStr cuyo día de la semana (0=dom … 6=sáb) esté en `days` */
+function weekdayAfter(days, dateStr) {
+  for (let i = 1; i <= 7; i++) {
+    const d = addDays(dateStr, i);
+    if (days.includes(getDayOfWeek(d))) return d;
+  }
+  return null;
+}
+
+function weekdayOnOrAfter(days, dateStr) {
+  return days.includes(getDayOfWeek(dateStr)) ? dateStr : weekdayAfter(days, dateStr);
+}
+
+/* Primera aparición: modo 'interval' empieza en fromStr; modo 'weekdays' en el primer día elegido */
+function habitodFirstDue(td, fromStr) {
+  return td.schedule_mode === 'weekdays' ? weekdayOnOrAfter(td.weekdays || [], fromStr) : fromStr;
+}
+
+/* Siguiente aparición tras completarlo hoy */
+function habitodNextAfterDone(td, today) {
+  return td.schedule_mode === 'weekdays'
+    ? weekdayAfter(td.weekdays || [], today)
+    : addDays(today, Math.max(1, parseInt(td.every_days, 10) || 1));
+}
+
+/* Siguiente aparición tras dejar vencer el plazo (mantiene el ritmo original) */
+function habitodNextAfterMissed(td, dueStr) {
+  return td.schedule_mode === 'weekdays'
+    ? weekdayAfter(td.weekdays || [], dueStr)
+    : addDays(dueStr, Math.max(1, parseInt(td.every_days, 10) || 1));
+}
+
+/* Estado de un Habitód HOY:
+ *   idle    → todavía no toca (daysUntil)
+ *   due     → toca hoy
+ *   overdue → venció pero sigue en el plazo de insistencia (daysLeft = días que quedan)
+ *   done    → ya se hizo hoy (se puede deshacer hoy)
+ *   expired → el plazo terminó; Habits.advanceHabitods() lo registra como omitido */
+function habitodStatus(h, today) {
+  const td = h.type_data || {};
+  if (h.type !== 'habitod' || !h.active || !td.next_due) return { state: 'idle' };
+  if (td.last_done && td.last_done.date === today) return { state: 'done' };
+  if (isHabitPausedOn(h, today)) return { state: 'idle' };
+  const persist = Math.max(0, parseInt(td.persist_days, 10) || 0);
+  if (today < td.next_due) return { state: 'idle', daysUntil: daysBetween(today, td.next_due) };
+  if (today === td.next_due) return { state: 'due', daysLeft: persist };
+  const late = daysBetween(td.next_due, today);
+  if (late <= persist) return { state: 'overdue', daysLeft: persist - late, late };
+  return { state: 'expired' };
+}
+
+/* Habitóds que hay que mostrar hoy (toca / pendiente / hecho hoy), en ese orden */
+function habitodRows(habits, today) {
+  const order = { due: 0, overdue: 1, done: 2 };
+  return habits
+    .filter(h => h.type === 'habitod' && h.active)
+    .map(h => ({ habit: h, status: habitodStatus(h, today) }))
+    .filter(r => r.status.state in order)
+    .sort((a, b) => order[a.status.state] - order[b.status.state]);
+}
+
+/* Texto corto del estado para las listas */
+function habitodSubtitle(status) {
+  if (status.state === 'done') return 'hecho hoy';
+  if (status.state === 'due') return 'toca hoy';
+  const n = status.daysLeft;
+  return n === 0 ? 'pendiente · último día' : `pendiente · quedan ${n} ${n === 1 ? 'día' : 'días'}`;
+}
+
+
 /* --- Unhabits: efecto en la identidad --- */
 const UNHABIT_PENALTY = 8;        // puntos (%) que resta CADA recaída a las identidades conectadas
 const UNHABIT_WINDOW_DAYS = 7;    // misma ventana que la consistencia de identidad
