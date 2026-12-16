@@ -378,7 +378,7 @@ const Habitos = (() => {
     // ── Badges de tipo (U = Unhabit, R = Habitór, D = Habitód) ──
     let badgeX = W - 8;
     if (node._hasUnhabit) {
-      drawBadge(ctx, badgeX, 8, 'U', '#fb923c');
+      drawBadge(ctx, badgeX, 8, 'U', '#777');
       badgeX -= 18;
     }
     if (node._hasHabitod) {
