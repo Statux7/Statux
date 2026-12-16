@@ -500,18 +500,16 @@
 
         <!-- ── CAMPOS HABITÓD ── -->
         <div id="fields-habitod" class="habit-type-fields hidden">
-          <div class="form-group">
-            <label class="form-label">Repetir cada (días)</label>
-            <input type="number" id="habitod-every-days" class="form-input" value="7" min="1" />
+          <div class="form-group"><label class="form-label">Programación</label><select id="habitod-mode" class="form-input form-select"><option value="interval">Cada X días</option><option value="weekdays">Días de la semana</option></select></div>
+          <div id="habitod-interval-group" class="habit-type-fields">
+            <div class="form-group"><label class="form-label">Repetir cada (días)</label><input type="number" id="habitod-every-days" class="form-input" value="7" min="1" /></div>
+            <div class="form-group"><label class="form-label">Empieza el</label><input type="date" id="habitod-start-date" class="form-input" /></div>
           </div>
-          <div class="form-group">
-            <label class="form-label">Mensaje de notificación</label>
-            <input type="text" id="habitod-message" class="form-input" placeholder="Ej: Tienes que depilarte hoy." />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Recordar si no se completa (días)</label>
-            <input type="number" id="habitod-persist-days" class="form-input" value="3" min="1" max="14" />
-          </div>
+          <div id="habitod-weekdays-group" class="form-group hidden"><label class="form-label">Días de la semana</label><div class="day-picker">
+            <button type="button" class="hday-btn" data-day="0">Dom</button><button type="button" class="hday-btn" data-day="1">Lun</button><button type="button" class="hday-btn" data-day="2">Mar</button><button type="button" class="hday-btn" data-day="3">Mié</button><button type="button" class="hday-btn" data-day="4">Jue</button><button type="button" class="hday-btn" data-day="5">Vie</button><button type="button" class="hday-btn" data-day="6">Sáb</button>
+          </div></div>
+          <div class="form-group"><label class="form-label">Mensaje de notificación</label><input type="text" id="habitod-message" class="form-input" placeholder="Ej: Tienes que depilarte hoy." /></div>
+          <div class="form-group"><label class="form-label">Recordar si no se completa (días)</label><input type="number" id="habitod-persist-days" class="form-input" value="3" min="0" max="14" /></div>
         </div>
 
         <!-- ── CAMPOS UNHABIT ── -->
