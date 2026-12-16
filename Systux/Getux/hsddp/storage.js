@@ -127,6 +127,74 @@ const Habits = {
   find: (id) => Habits.list().find(h => h.id === id),
   byBlock: (blockId) => Habits.list().filter(h => h.block_id === blockId),
 
+  /* Habitód: normaliza los antiguos y registra como "omitidos" los plazos vencidos. Idempotente. */
+  advanceHabitods: () => {
+    const today = todayStr();
+    let changed = false;
+    const habits = Habits.list().map(h => {
+      if (h.type !== 'habitod' || !h.active) return h;
+      const td = { ...(h.type_data || {}) };
+      let touched = false;
+      if (!td.schedule_mode) { td.schedule_mode = 'interval'; touched = true; }
+      if (!td.next_due) {
+        const created = getDateStr(h.created_date || new Date());
+        td.next_due = habitodFirstDue(td, created > today ? created : today);
+        touched = true;
+      }
+      if (!isHabitPausedOn(h, today)) {
+        const persist = Math.max(0, parseInt(td.persist_days, 10) || 0);
+        let guard = 0;
+        while (td.next_due && today > addDays(td.next_due, persist) && guard++ < 400) {
+          td.missed_dates = [...(td.missed_dates || []), td.next_due].slice(-60);
+          td.next_due = habitodNextAfterMissed(td, td.next_due);
+          touched = true;
+        }
+      }
+      if (!touched) return h;
+      changed = true;
+      return { ...h, type_data: td, updated_date: now() };
+    });
+    if (changed) save(KEYS.HABITS, habits);
+    return changed;
+  },
+
+  /* Marca el Habitód como hecho HOY (solo si toca o está pendiente) y programa el siguiente */
+  completeHabitod: (id) => {
+    const h = Habits.find(id);
+    if (!h || h.type !== 'habitod') return false;
+    const today = todayStr();
+    const st = habitodStatus(h, today);
+    if (st.state !== 'due' && st.state !== 'overdue') return false;
+    const td = h.type_data || {};
+    Habits.update(id, {
+      type_data: {
+        ...td,
+        last_done: { date: today, prev_next_due: td.next_due },
+        next_due: habitodNextAfterDone(td, today),
+        done_dates: [...(td.done_dates || []), today].slice(-120),
+      },
+    });
+    return true;
+  },
+
+  /* Deshace SOLO la finalización de hoy */
+  undoHabitod: (id) => {
+    const h = Habits.find(id);
+    if (!h || h.type !== 'habitod') return false;
+    const today = todayStr();
+    const td = h.type_data || {};
+    if (!td.last_done || td.last_done.date !== today) return false;
+    const done = [...(td.done_dates || [])];
+    const i = done.lastIndexOf(today);
+    if (i >= 0) done.splice(i, 1);
+    Habits.update(id, {
+      type_data: { ...td, next_due: td.last_done.prev_next_due, last_done: null, done_dates: done },
+    });
+    return true;
+  },
+
+
+
   /* Habitór: elige un ítem al azar (distinto del actual si hay más de uno) */
   pickHabitorItem: (items, currentId) => {
     const pool = items.length > 1 ? items.filter(it => it.id !== currentId) : items;
