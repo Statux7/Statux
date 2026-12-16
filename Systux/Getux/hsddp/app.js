@@ -6,6 +6,7 @@
 document.addEventListener('DOMContentLoaded', () => {
   Migrations.run();
   Habits.rotateAll();
+  Habits.advanceHabitods();
   Logs.purgeOld(60);
   Logs.closePastDays();
   Logs.snapshotToday();
@@ -152,6 +153,7 @@ function handleDayRollover() {
   if (nowDay === _currentDay) return;
   _currentDay = nowDay;
   Habits.rotateAll();
+  Habits.advanceHabitods();
   Logs.closePastDays();
   Logs.snapshotToday();
   window.dispatchEvent(new Event('hashchange'));   // re-renderiza la página actual
