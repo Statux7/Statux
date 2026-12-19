@@ -1,9 +1,17 @@
 /**
  * dashboard.js — Lógica del Dashboard
  */
-/* global Habits, Tasks, Logs, User, el, setText, show, hide, todayStr, subDays, calculateConsistency, calculateStreak, getOperationalStatus, getTrend, getDomainLevel, getMostConsistentHabit, getMostAbandonedHabit, getActiveHabitsForDate, getDayStats, hasMaturity, getDataMaturity, getWeeklyIdentityReport, getDaysRemainingToMaturity, isHabitDue, getHabitRates, analysisThresholds, PurposePick, habitorItemLabel, escapeHtml, habitodRows, habitodSubtitle */
+/* global Habits, Tasks, Logs, User, el, setText, show, hide, todayStr, subDays, calculateConsistency, getOperationalStatus, getTrend, getMostConsistentHabit, getMostAbandonedHabit, getActiveHabitsForDate, getDayStats, hasMaturity, getDataMaturity, getWeeklyIdentityReport, getDaysRemainingToMaturity, isHabitDue, getHabitRates, analysisThresholds, PurposePick, habitorItemLabel, escapeHtml, habitodRows, habitodSubtitle, Progress */
 
 const Dashboard = (() => {
+
+  /* Texto del estado de la racha de HOY */
+  const STREAK_LABEL = {
+    vigente: 'en juego',
+    mantenida: 'mantenida',
+    perdida: 'perdida',
+    'sin-habitos': 'sin hábitos hoy',
+  };
 
   /* ── Frases del día ──
    * Lee phrases.json del mismo directorio. La frase cambia cada día
@@ -80,10 +88,10 @@ const Dashboard = (() => {
     show('dashboard-content');
 
     const consistency = calculateConsistency(logs, habits, 7);
-    const streak = calculateStreak(logs, habits);
+    const sv = Progress.streakView(logs, habits);
+    const lv = Progress.levelView(logs, habits);
     const status = getOperationalStatus(consistency);
     const trend = getTrend(logs, habits);
-    const domain = getDomainLevel(consistency);
     const best = getMostConsistentHabit(logs, habits);
     const worst = getMostAbandonedHabit(logs, habits);
 
@@ -93,8 +101,9 @@ const Dashboard = (() => {
     setText('mc-status-val', status.label);
 
     setText('mc-consistency', consistency + '%');
-    setText('mc-streak', streak);
-    setText('mc-streak-sub', streak === 1 ? 'día' : 'días');
+    setText('mc-streak', sv.current);
+    setText('mc-streak-sub', `${sv.current === 1 ? 'día' : 'días'} · ${STREAK_LABEL[sv.status]}`);
+    setText('mc-streak-total', Progress.totalCompleted(logs, habits));
     if (hasMaturity(logs, habits, 1)) {
       setText('mc-trend', trend.symbol);
       setText('mc-trend-sub', trend.direction === 'up' ? 'Mejorando' : trend.direction === 'down' ? 'Decayendo' : 'Estable');
@@ -102,8 +111,8 @@ const Dashboard = (() => {
       setText('mc-trend', '·');
       setText('mc-trend-sub', 'Observando');
     }
-    setText('mc-domain', domain.label);
-    setText('mc-domain-sub', `Nivel ${domain.level}/5`);
+    setText('mc-domain', lv.label);
+    setText('mc-domain-sub', `Nivel ${lv.level}/5 · exige ${lv.keepRaw}/día`);
 
     if (!hasMaturity(logs, habits, 1)) {
       setText('mc-best', '—');
