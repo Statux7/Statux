@@ -54,6 +54,9 @@ const DevTools = (() => {
       if (typeof Logs.closePastDays === 'function') Logs.closePastDays();
       if (typeof Logs.snapshotToday === 'function') Logs.snapshotToday();
     }
+    if (typeof Progress !== 'undefined') {
+      Progress.evaluatePastDays();
+    }
     window.dispatchEvent(new Event('hashchange'));   // re-renderiza la página actual
     updateNote();
   }
@@ -102,12 +105,14 @@ const DevTools = (() => {
     });
     const kept = Logs.list().filter(l => !dates.includes(l.date));
     save(KEYS.LOGS, [...kept, ...newLogs].sort((a, b) => a.date.localeCompare(b.date)));
+    if (typeof Progress !== 'undefined') Progress.rebuild();
     refreshApp();
     return true;
   }
 
   function clearHistory() {
     save(KEYS.LOGS, []);
+    if (typeof Progress !== 'undefined') Progress.reset();
     refreshApp();
   }
 
@@ -167,6 +172,8 @@ const DevTools = (() => {
         <button type="button" class="dev-btn" data-dev="seed14">Sembrar 14 días</button>
         <button type="button" class="dev-btn" data-dev="seed30">Sembrar 30 días</button>
         <button type="button" class="dev-btn" data-dev="clear">Limpiar historial</button>
+        <button type="button" class="dev-btn" data-dev="level-up">Nivel +1</button>
+        <button type="button" class="dev-btn" data-dev="level-down">Nivel −1</button>
         <button type="button" class="dev-btn" data-dev="purpose">Re-sortear propósitos</button>
         <button type="button" class="dev-btn" data-dev="day-plus">Avanzar 1 día</button>
         <button type="button" class="dev-btn" data-dev="day-real">Volver a hoy real</button>
@@ -187,6 +194,8 @@ const DevTools = (() => {
           case 'seed14': seedHistory(14); break;
           case 'seed30': seedHistory(30); break;
           case 'clear': clearHistory(); break;
+          case 'level-up': Progress.devShiftLevel(1); refreshApp(); break;
+          case 'level-down': Progress.devShiftLevel(-1); refreshApp(); break;
           case 'purpose': localStorage.removeItem('habitos_purpose_pick'); window.dispatchEvent(new Event('hashchange')); break;
           case 'day-plus': advanceDay(1); break;
           case 'day-real': resetDay(); break;
