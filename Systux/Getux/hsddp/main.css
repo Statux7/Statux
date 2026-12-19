@@ -2198,3 +2198,16 @@ input, textarea, select { font-family: inherit; }
 .today-item.habitod-row { cursor: default; }
 .today-item.habitod-row:hover { background: var(--muted); }
 .focus-day-item.habitod-item .focus-day-check { border-style: dashed; border-color: #888; }
+
+
+/* Rachas y niveles: número del total en la esquina de la tarjeta de racha */
+.metric-card { position: relative; }
+
+.metric-corner {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  font-size: 10px;
+  font-family: var(--font-mono);
+  color: var(--muted-fg);
+}
