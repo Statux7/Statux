@@ -10,6 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
   Logs.purgeOld(60);
   Logs.closePastDays();
   Logs.snapshotToday();
+  Progress.evaluatePastDays();
 
   const username = User.get();
   const gender = User.getGender();
@@ -156,6 +157,7 @@ function handleDayRollover() {
   Habits.advanceHabitods();
   Logs.closePastDays();
   Logs.snapshotToday();
+  Progress.evaluatePastDays();
   window.dispatchEvent(new Event('hashchange'));   // re-renderiza la página actual
 }
 setInterval(handleDayRollover, 60000);
